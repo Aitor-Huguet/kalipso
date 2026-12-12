@@ -462,6 +462,15 @@ pub fn draw_shell(
         return (area, TabHits::default());
     }
     term.draw(frame, inner, true, false);
+    // A folder too long for the border keeps its end, the part `cd` changed.
+    let room = usize::from(area.width).saturating_sub(4 + " Open  ^O ".width());
+    let mut shown = shown.to_owned();
+    if shown.width() > room {
+        while !shown.is_empty() && shown.width() + 1 > room {
+            shown.remove(0);
+        }
+        shown.insert(0, '…');
+    }
     let label = format!(" Open {shown} ^O ");
     let width = (label.width() as u16).min(area.width.saturating_sub(4));
     let button = Rect::new(area.x + 2, area.bottom() - 1, width, 1);

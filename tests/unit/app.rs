@@ -2980,7 +2980,14 @@ fn the_project_popover_switches_to_a_recent_project_or_where_its_shell_went() {
         &rx,
         |app| matches!(&app.modal, Some(Modal::Shell { cwd, .. }) if *cwd == sub),
     );
-    assert!(screen_text(&mut app).contains(&format!("Open {} ^O", sub.display())));
+    assert!(screen_text(&mut app).contains("/zebra/sub ^O"));
+    let narrow = render(&mut app, 40, 20);
+    let rows: String = (0..20).map(|row| row_text(&narrow, row)).collect();
+    assert!(
+        rows.contains(" Open …"),
+        "a long folder keeps its end: {rows}"
+    );
+    assert!(rows.contains("/zebra/sub ^O"), "{rows}");
     press(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
     let Some(Modal::Confirm { title, .. }) = &app.modal else {
         panic!("drawing opened a terminal tab, so it asks")
