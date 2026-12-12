@@ -102,7 +102,7 @@ updates and uninstalling.
 | Alt+Z | Zoom the focused pane |
 | Ctrl+B | Hide or show the Files pane |
 | `!` in Claude | Run a shell command |
-| Alt+O | Open another folder |
+| Alt+O | Open another folder, or the footer's **Project** popover: a shell to `cd` into one, new, clone, run a task |
 | Ctrl+Q | Quit |
 
 Ctrl+P, Alt+F and Ctrl+B work everywhere but the Terminal pane, where those keys are the agent's.
@@ -187,8 +187,9 @@ Of the agents, Claude Code goes furthest: it also connects to the editor.
 
 ### A footer with everything else
 
-- Buttons whose popovers hold commands and settings: **Keys**, **Claude**, **Skills**, **Git**,
-  **Layout**, **Theme** and **Stats** (lines by language, TODOs, contributors, branches…).
+- Buttons whose popovers hold commands and settings: **Project** (switch from a real shell, new,
+  clone, run a task, recent projects), **Keys**, **Claude**, **Skills**, **Git**, **Layout**, **Theme**
+  and **Stats** (lines by language, TODOs, contributors, branches…).
 - Ten themes and six accent colors, previewed as you move over them. They color Claude Code and
   shells too.
 - Live market quotes: stock indices, the US 10-year yield, gold, oil, crypto and currencies. A click lists them

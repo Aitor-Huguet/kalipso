@@ -15,11 +15,15 @@ use crate::changes;
 use crate::commands::Popover;
 use crate::editor::{Buffer, col_to_display, render_line};
 use crate::market::Quote;
+use crate::term::{Term, button_style};
 use crate::theme;
 use crate::ui::{TabHits, tab_line};
 
 /// Rows the tallest popover shows before it scrolls.
 const POPOVER_ROWS: usize = 18;
+/// The Project popover's shell, borders included.
+const SHELL_WIDTH: u16 = 92;
+const SHELL_HEIGHT: u16 = 18;
 /// The Markets popover's chart, borders included, and how narrow it can be.
 const CHART_WIDTH: u16 = 56;
 const CHART_HEIGHT: u16 = 12;
@@ -46,8 +50,13 @@ pub enum Then {
     Find,
     GoToLine,
     Quit,
-    /// Quit to the welcome, to open another folder.
-    Welcome,
+    /// Reopen Kalipso in another folder, or on the welcome with `None`.
+    Switch(Option<PathBuf>),
+    /// The Project popover's: a folder to make and open, a repository to clone and open, and a
+    /// task to run in a new terminal tab.
+    NewProject,
+    Clone,
+    RunTask,
     OpenFile,
     SearchProject,
     OpenMatch(String),
@@ -107,6 +116,11 @@ pub enum Modal {
         then: Then,
         /// For a footer popover, the button it opens above. `None` centers it.
         anchor: Option<Rect>,
+    },
+    /// The Project popover's shell, and the folder it is in, which Ctrl+O opens as the project.
+    Shell {
+        term: Box<Term>,
+        cwd: PathBuf,
     },
 }
 
@@ -418,6 +432,52 @@ pub(crate) fn popup_block(title: &str) -> Block<'static> {
         ))
 }
 
+/// The Project popover's shell, by the button at `anchor`, with the folder it is in, `cwd`, on a
+/// button on its bottom border, as `shown`. Returns where it is and where that button is.
+pub fn draw_shell(
+    frame: &mut Frame,
+    term: &mut Term,
+    shown: &str,
+    anchor: Option<Rect>,
+) -> (Rect, TabHits) {
+    let screen = frame.area();
+    let (width, height) = (
+        SHELL_WIDTH.min(screen.width),
+        SHELL_HEIGHT.min(screen.height),
+    );
+    let area = match anchor {
+        Some(anchor) => beside(anchor, width, height, screen),
+        None => Rect::new(
+            screen.x + (screen.width - width) / 2,
+            screen.y + (screen.height - height) / 3,
+            width,
+            height,
+        ),
+    };
+    let block = popup_block("Shell: cd anywhere, then Ctrl+O opens it as the project · Esc closes");
+    let inner = block.inner(area);
+    frame.render_widget(Clear, area);
+    frame.render_widget(block, area);
+    if inner.is_empty() {
+        return (area, TabHits::default());
+    }
+    term.draw(frame, inner, true, false);
+    // A folder too long for the border keeps its end, the part `cd` changed.
+    let room = usize::from(area.width).saturating_sub(4 + " Open  ^O ".width());
+    let mut shown = shown.to_owned();
+    if shown.width() > room {
+        while !shown.is_empty() && shown.width() + 1 > room {
+            shown.remove(0);
+        }
+        shown.insert(0, '…');
+    }
+    let label = format!(" Open {shown} ^O ");
+    let width = (label.width() as u16).min(area.width.saturating_sub(4));
+    let button = Rect::new(area.x + 2, area.bottom() - 1, width, 1);
+    frame.render_widget(Paragraph::new(label).style(button_style()), button);
+    (area, TabHits(vec![(0, button)]))
+}
+
 /// Draws the popup, by the button at `anchor` that opened it, or else in the middle of the
 /// screen, with a popover's `tabs`. Returns where it is and, for a list, where each row is, and
 /// where each tab is.
@@ -428,12 +488,14 @@ pub fn draw_modal(
     is_set: &dyn Fn(usize, &str) -> Option<bool>,
     tabs: Option<(&[String], usize)>,
 ) -> (Rect, TabHits, TabHits) {
-    if let Modal::Pick {
-        then: Then::Popover(_),
-        ..
-    } = modal
-    {
-        return draw_popover(frame, modal, is_set, tabs);
+    match modal {
+        Modal::Pick {
+            then: Then::Popover(_),
+            ..
+        } => return draw_popover(frame, modal, is_set, tabs),
+        // Drawn by `draw_shell`, which changes its size.
+        Modal::Shell { .. } => return (Rect::default(), TabHits::default(), TabHits::default()),
+        _ => {}
     }
     let screen = frame.area();
     // Fade what's behind, so the eye goes to the popup. Popovers stay by their button and don't.
@@ -447,6 +509,7 @@ pub fn draw_modal(
             (title, 0)
         }
         Modal::Pick { title, shown, .. } => (title, shown.len().clamp(1, 14) as u16 + 1),
+        Modal::Shell { .. } => unreachable!("returned above"),
     };
     // Only rows that can be visible, because a file picker may hold thousands of items.
     let wanted = match modal {
@@ -495,6 +558,7 @@ pub fn draw_modal(
         return (area, TabHits(hits), TabHits::default()); // Too small to show anything inside the border.
     }
     match modal {
+        Modal::Shell { .. } => {}
         Modal::Confirm { .. } => {
             frame.render_widget(Paragraph::new("y yes    n no"), inner);
         }

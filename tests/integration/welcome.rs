@@ -1,5 +1,5 @@
 //! Starting with no folder from home, as the app's icon does: the welcome, or the project worked
-//! in last. And Alt+O, back to the welcome.
+//! in last. And Alt+O, back to the welcome, or the Project popover's shell, to another folder.
 
 use std::fs;
 
@@ -9,6 +9,8 @@ use crate::support::Sandbox;
 
 const ESC: &str = "\x1b";
 const ALT_O: &str = "\x1bo";
+const F1: &str = "\x1bOP";
+const CTRL_O: &str = "\x0f";
 
 #[test]
 fn from_home_with_no_project_yet_the_welcome_opens_a_typed_folder() {
@@ -72,6 +74,29 @@ fn alt_o_asks_then_goes_back_to_the_welcome() {
     kalipso.wait_for("Learn on kalipso.sh");
     kalipso.keys(ESC);
     assert_eq!(kalipso.wait_exit(), 0);
+}
+
+#[test]
+fn the_project_shell_reopens_kalipso_in_the_folder_it_went_to() {
+    let sandbox = Sandbox::new("project-shell");
+    let elsewhere = sandbox.dir.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("notes.md"), "").unwrap();
+    let kalipso = sandbox.start(&[]);
+    kalipso.wait_for("1 Files");
+    kalipso.wait_for("claude args:");
+    kalipso.keys(F1);
+    kalipso.keys("Project: switch");
+    kalipso.keys("\r");
+    kalipso.wait_for("Switch from a shell");
+    kalipso.keys("\r");
+    kalipso.wait_for("Ctrl+O opens it as the project");
+    kalipso.keys("cd ../elsewhere\r");
+    kalipso.wait_for("elsewhere ^O");
+    kalipso.keys(CTRL_O);
+    kalipso.wait_for("Terminal will be closed. Open");
+    kalipso.keys("y");
+    kalipso.wait_for("notes.md");
 }
 
 #[test]

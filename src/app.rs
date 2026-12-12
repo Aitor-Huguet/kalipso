@@ -29,15 +29,17 @@ use crate::graph;
 use crate::ide::{self, Ide};
 use crate::lsp::{self, LspEvent, SERVERS, Servers};
 use crate::market;
-use crate::modal::{Modal, Then, draw_chart, draw_modal, rank};
+use crate::modal::{Modal, Then, draw_chart, draw_modal, draw_shell, rank};
 use crate::search;
 use crate::session;
 use crate::skills;
 use crate::stats;
+use crate::tasks;
 use crate::term::{self, Kind, Terminals};
 use crate::theme;
 use crate::ui::{TabHits, action_row, tab_line};
 use crate::update;
+use crate::welcome::{self, home};
 
 const MAX_SEARCH_HITS: usize = 1000;
 /// Seconds between checks of git's state.
@@ -78,6 +80,13 @@ const SHOW_QUOTES: &str = "Show market quotes in the footer";
 /// Followed by a percent. Only in the Kalipso window, whose `kalipso.lua` reads it.
 const OPACITY: &str = "Window opacity: ";
 const OPACITIES: [u8; 5] = [40, 55, 70, 85, 100];
+// The Project popover's rows that aren't commands. Its recent projects are paths.
+const SHELL: &str = "Switch from a shell: cd, then Ctrl+O";
+const NEW_PROJECT: &str = "New project…";
+const CLONE: &str = "Clone a repository…";
+const RUN_TASK: &str = "Run a task…";
+const REVEAL_ROOT: &str = "Open the project in the file manager";
+const COPY_ROOT: &str = "Copy the project's path";
 /// The window's own, from the `window_background_opacity` of its `base.lua`.
 const DEFAULT_OPACITY: u8 = 70;
 const AI_COMPLETE: &str = "Suggest code as you type (uses Claude quota)";
@@ -157,6 +166,8 @@ pub enum Event {
     },
     /// The installer finished, or why it failed.
     Installed(Result<(), String>),
+    /// A repository the Project popover cloned, or why it couldn't.
+    Cloned(Result<PathBuf, String>),
     /// The commits Claude wrote for the chosen changes.
     CommitPlan(Result<changes::Plan, String>),
     /// The pull request Claude wrote.
@@ -196,6 +207,29 @@ impl Focus {
             Focus::Editor => " 2 Editor ",
             Focus::Claude => " 3 Terminal ",
         }
+    }
+}
+
+/// The folder a Project popover row names: a recent project, as `welcome::tilde` writes it.
+fn project_in(item: &str) -> Option<PathBuf> {
+    match item.strip_prefix('~') {
+        Some(rest) => Some(home().join(rest.trim_start_matches('/'))),
+        None => item.starts_with('/').then(|| PathBuf::from(item)),
+    }
+}
+
+/// A folder as typed: from `~` or `/`, or else in `base`.
+fn typed_folder(text: &str, base: &Path) -> PathBuf {
+    project_in(text).unwrap_or_else(|| base.join(text))
+}
+
+/// Whether tab `at` of pane `from` is the first stop of [`walk`], or the last: where Alt+← or
+/// Alt+→ may leave Kalipso for a pane of the window beside it.
+pub fn edge(tabs: [usize; 3], from: Focus, at: usize) -> &'static str {
+    match from {
+        Focus::Files if at == 0 => "first",
+        Focus::Claude if at + 1 >= tabs[2] => "last",
+        _ => "",
     }
 }
 
@@ -401,8 +435,8 @@ pub struct App {
     /// Once an update is installed, to open it after quitting: whether Claude had a
     /// conversation to continue.
     pub reopen: Option<bool>,
-    /// Set by Alt+O: quit to the welcome, to open another folder.
-    pub welcome: bool,
+    /// Set on quitting to reopen in another folder, or on the welcome with `Some(None)` (Alt+O).
+    pub switch: Option<Option<PathBuf>>,
     pub files: FileTree,
     /// Which of [`LEFT_TABS`] the Files pane shows.
     pub left: usize,
@@ -517,6 +551,10 @@ pub struct App {
     /// change it.
     opacity: u8,
     in_window: bool,
+    /// What the Kalipso window was last told of where Alt+←/→ would leave Kalipso, and how many
+    /// times it was asked to do something, to tell each ask from the last.
+    edge_sent: Option<&'static str>,
+    window_asks: u32,
     asked_ghost: Option<(u64, editor::Ghost)>,
 }
 
@@ -561,7 +599,7 @@ impl App {
             covered_picture: false,
             should_quit: false,
             reopen: None,
-            welcome: false,
+            switch: None,
             modal: None,
             message: None,
             message_seen: (None, 0),
@@ -606,6 +644,8 @@ impl App {
             ai_complete: false,
             opacity: DEFAULT_OPACITY,
             in_window: std::env::var_os("KALIPSO_APP").is_some(),
+            edge_sent: None,
+            window_asks: 0,
             asked_ghost: None,
         }
         .with_saved_settings()
@@ -710,11 +750,31 @@ impl App {
         });
         let commands_where = |wanted: &dyn Fn(&Command) -> bool| -> Vec<String> {
             (commands::COMMANDS.iter())
-                .filter(|command| wanted(command))
+                .filter(|command| self.offers(command) && wanted(command))
                 .map(Command::item)
                 .collect()
         };
         let (title, items) = match kind {
+            Popover::Project => {
+                let command = |name| commands::named(name).map(Command::item);
+                let mut items = vec![SHELL.to_owned()];
+                items.extend(command("Open another folder: the welcome"));
+                if self.in_window {
+                    items.extend(command("New project tab: the welcome"));
+                    items.extend(command("New window: the welcome"));
+                }
+                items.extend(
+                    [NEW_PROJECT, CLONE, RUN_TASK, REVEAL_ROOT, COPY_ROOT].map(str::to_owned),
+                );
+                items.extend(command("New terminal tab"));
+                let home = home();
+                let recent = session::recent(&self.servers.config_path);
+                items.extend(recent.iter().map(|root| welcome::tilde(root, &home)));
+                (
+                    format!("Project: {}", welcome::tilde(&self.root, &home)),
+                    items,
+                )
+            }
             Popover::Keys => {
                 let (focus, left) = (self.focus, self.left);
                 let items = commands_where(&|command| match command.place {
@@ -756,6 +816,10 @@ impl App {
                 items.push(SHOW_TERMINAL.to_owned());
                 items.extend(LAYOUTS.map(|(name, ..)| name.to_owned()));
                 if self.in_window {
+                    let splits = ["above", "below", "on the left", "on the right"];
+                    items.extend(splits.into_iter().filter_map(|side| {
+                        commands::named(&format!("Split: a terminal {side}")).map(Command::item)
+                    }));
                     items.extend(OPACITIES.map(|percent| match percent {
                         DEFAULT_OPACITY => format!("{OPACITY}{percent}% (default)"),
                         _ => format!("{OPACITY}{percent}%"),
@@ -828,6 +892,120 @@ impl App {
                 .unwrap_or(0);
         }
         self.modal = Some(modal);
+    }
+
+    /// A Project popover row that isn't a command: a recent project to switch to, or what to do.
+    fn project_row(&mut self, item: &str) {
+        let shown = welcome::tilde(&self.projects_dir(), &home());
+        match item {
+            SHELL => self.open_shell(),
+            NEW_PROJECT => {
+                let title = "New project: its folder, made and opened with git".to_owned();
+                self.prompt_by_button(title, &format!("{shown}/"), Then::NewProject);
+            }
+            CLONE => {
+                let title = format!("Clone a repository into {shown}/: its URL");
+                self.prompt_by_button(title, "", Then::Clone);
+            }
+            RUN_TASK => {
+                let tasks = tasks::find(&self.root);
+                if tasks.is_empty() {
+                    self.message =
+                        Some("No tasks: no package.json, Cargo.toml, Makefile or justfile".into());
+                    return;
+                }
+                self.keep_anchor();
+                let title = "Run a task in a new terminal tab";
+                self.modal = Some(Modal::pick(title, tasks, Then::RunTask));
+            }
+            REVEAL_ROOT => {
+                self.modal = None;
+                if let Err(err) = term::open_url(&self.root.to_string_lossy()) {
+                    self.message = Some(format!("Can't open the file manager: {err}"));
+                }
+            }
+            COPY_ROOT => {
+                self.modal = None;
+                let path = self.root.display().to_string();
+                self.message = Some(format!("Copied {path}"));
+                self.copy(path);
+            }
+            _ => {
+                if let Some(dir) = project_in(item) {
+                    self.open_project(dir);
+                }
+            }
+        }
+    }
+
+    /// Where new projects and clones go: next to this one.
+    fn projects_dir(&self) -> PathBuf {
+        self.root.parent().unwrap_or(&self.root).to_path_buf()
+    }
+
+    /// Keeps the open popover's button, for what replaces it to open by the same one.
+    fn keep_anchor(&mut self) {
+        if let Some(Modal::Pick { anchor, .. }) = &self.modal {
+            self.anchor = self.anchor.or(*anchor);
+        }
+    }
+
+    /// A prompt by the same button, with `text` typed in and the cursor after it.
+    fn prompt_by_button(&mut self, title: String, text: &str, then: Then) {
+        self.keep_anchor();
+        let mut input = editor::Buffer::from_text("");
+        input.insert(text);
+        self.modal = Some(Modal::Input { title, input, then });
+    }
+
+    /// The Project popover's shell, in the project, by the same button.
+    fn open_shell(&mut self) {
+        self.keep_anchor();
+        self.modal = match self.claude.shell_in(&self.root) {
+            Ok(term) => Some(Modal::Shell {
+                term: Box::new(term),
+                cwd: self.root.clone(),
+            }),
+            Err(err) => {
+                self.message = Some(format!("Can't start a shell: {err}"));
+                None
+            }
+        };
+    }
+
+    /// Reopens Kalipso in `dir`, asking first if that would lose anything.
+    fn open_project(&mut self, dir: PathBuf) {
+        self.modal = None;
+        if dir == self.root {
+            self.message = Some("That's the project open now".into());
+        } else {
+            self.leave(Then::Switch(Some(dir)));
+        }
+    }
+
+    /// Clones `url` next to the project in the background, to open it when done.
+    fn clone_repo(&mut self, url: &str) -> Result<(), String> {
+        let name = (url.trim_end_matches('/').trim_end_matches(".git"))
+            .rsplit(['/', ':'])
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        if name.is_empty() || name.starts_with('.') {
+            return Err(format!("{url:?} isn't a repository's URL"));
+        }
+        let (dir, home) = (self.projects_dir(), home());
+        let dest = dir.join(&name);
+        if dest.exists() {
+            return Err(format!("{} is already there", welcome::tilde(&dest, &home)));
+        }
+        let shown = welcome::tilde(&dest, &home);
+        self.modal = Some(Modal::Wait(format!("Cloning {url} into {shown}...")));
+        let (tx, url) = (self.tx.clone(), url.to_owned());
+        thread::spawn(move || {
+            let result = changes::clone(&dir, &url, &name).map(|_| dest);
+            let _ = tx.send(Event::Cloned(result));
+        });
+        Ok(())
     }
 
     /// The branch and its state, for the Git popover's title.
@@ -1025,7 +1203,9 @@ impl App {
     /// Whether a popover row's setting is on or chosen, or `None` if the row isn't a setting.
     fn is_set(&self, item: &str) -> Option<bool> {
         let saved = |key: &str| self.servers.config[key].as_str();
-        if let Some(name) = item.strip_prefix(THEME) {
+        if let Some(dir) = project_in(item) {
+            Some(dir == self.root)
+        } else if let Some(name) = item.strip_prefix(THEME) {
             Some(name == saved("theme").unwrap_or(theme::OWN))
         } else if let Some(name) = item.strip_prefix(ACCENT) {
             Some(name == saved("accent").unwrap_or(theme::ACCENTS[0].0))
@@ -1110,7 +1290,7 @@ impl App {
             self.update = None;
             return self.confirm_update(tag.to_owned());
         } else {
-            return;
+            return self.project_row(item);
         };
         self.save_setting(key, value);
     }
@@ -1150,9 +1330,9 @@ impl App {
     }
 
     fn command_menu(&mut self) {
-        let items = commands::COMMANDS
-            .iter()
-            .map(|command| command.item())
+        let items = (commands::COMMANDS.iter())
+            .filter(|command| self.offers(command))
+            .map(Command::item)
             .collect();
         let title = "Every command: type to filter, Enter runs it";
         self.modal = Some(Modal::pick(title, items, Then::Command));
@@ -1175,6 +1355,7 @@ impl App {
                 }
             }
             Action::Popover(kind) => self.open_popover(kind),
+            Action::Window(what) => self.ask_window(what),
         }
     }
 
@@ -2814,12 +2995,37 @@ impl App {
             }
             Event::SearchDone { query, hits, more } => self.on_search_done(query, hits, more),
             Event::PtyOutput { id, bytes } => {
-                self.claude.on_output(id, &bytes);
+                match &mut self.modal {
+                    Some(Modal::Shell { term, cwd }) if term.id() == id => {
+                        term.feed(&bytes);
+                        // A `cd` ends with the prompt coming back.
+                        if let Some(dir) = term.cwd() {
+                            *cwd = dir;
+                        }
+                    }
+                    _ => self.claude.on_output(id, &bytes),
+                }
                 self.needs_draw = true;
             }
             Event::PtyExit { id } => {
-                self.claude.on_exit(id);
+                match &self.modal {
+                    // `exit` in the Project popover's shell closes it.
+                    Some(Modal::Shell { term, .. }) if term.id() == id => self.modal = None,
+                    _ => self.claude.on_exit(id),
+                }
                 self.needs_draw = true;
+            }
+            Event::Cloned(result) => {
+                self.needs_draw = true;
+                let free = self.stop_waiting();
+                match result {
+                    Ok(dir) if free => self.open_project(dir),
+                    Ok(dir) => {
+                        let shown = welcome::tilde(&dir, &home());
+                        self.message = Some(format!("Cloned into {shown}"));
+                    }
+                    Err(err) => self.message = Some(err),
+                }
             }
             Event::Ide {
                 client,
@@ -2885,6 +3091,12 @@ impl App {
         }
         if self.modal.is_none() {
             self.anchor = None;
+        }
+        let (tabs, at) = self.stop();
+        let edge = edge(tabs, self.focus, at);
+        if self.in_window && self.edge_sent != Some(edge) {
+            self.edge_sent = Some(edge);
+            self.to_terminal += &theme::user_var("KALIPSO_EDGE", edge);
         }
     }
 
@@ -3032,7 +3244,9 @@ impl App {
             KeyCode::Char('f') if self.focus != Focus::Claude => self.search_prompt(),
             KeyCode::Char('t') => self.new_tab(),
             KeyCode::Char('w') => self.close_tab(),
-            KeyCode::Char('o') => self.leave(Then::Welcome),
+            KeyCode::Char('o') => self.leave(Then::Switch(None)),
+            KeyCode::Home => self.walk_end(true),
+            KeyCode::End => self.walk_end(false),
             KeyCode::Char('k') if self.focus == Focus::Editor => self.mention_in_claude(),
             KeyCode::Char('k') if self.focus == Focus::Files && self.left == 0 => {
                 self.mention_files()
@@ -3053,9 +3267,10 @@ impl App {
             (false, true) => "Terminal will be closed.",
             (false, false) => return self.finish(then, String::new()),
         };
-        let what = match then {
-            Then::Welcome => "Open another folder?",
-            _ => "Quit?",
+        let what = match &then {
+            Then::Switch(None) => "Open another folder?".to_owned(),
+            Then::Switch(Some(dir)) => format!("Open {}?", welcome::tilde(dir, &home())),
+            _ => "Quit?".to_owned(),
         };
         let title = format!("{worry} {what}");
         self.modal = Some(Modal::Confirm { title, then });
@@ -3092,6 +3307,14 @@ impl App {
 
     /// Alt+←/→: the previous or next tab, on into the next pane past the last. See [`walk`].
     fn walk_tabs(&mut self, delta: isize) {
+        let (tabs, at) = self.stop();
+        let (pane, tab) = walk(tabs, self.focus, at, delta);
+        self.set_focus(pane);
+        self.show_tab(tab);
+    }
+
+    /// Each pane's count of tabs, and which the focused pane shows: where Alt+←/→ walks from.
+    fn stop(&self) -> ([usize; 3], usize) {
         let tabs = [
             LEFT_TABS.len(),
             self.editor.docs.len(),
@@ -3102,9 +3325,35 @@ impl App {
             Focus::Editor => self.editor.active,
             Focus::Claude => self.claude.active,
         };
-        let (pane, tab) = walk(tabs, self.focus, at, delta);
+        (tabs, at)
+    }
+
+    /// Alt+Home and Alt+End: Alt+←/→'s first stop or its last, where the Kalipso window lands
+    /// when Alt+→ or Alt+← comes in from a pane beside Kalipso.
+    fn walk_end(&mut self, first: bool) {
+        let (pane, tab) = match first {
+            true => (Focus::Files, 0),
+            false => (Focus::Claude, self.claude.tabs.len().saturating_sub(1)),
+        };
         self.set_focus(pane);
         self.show_tab(tab);
+    }
+
+    /// Asks the Kalipso window to do `what`, through its `kalipso.lua`.
+    fn ask_window(&mut self, what: &str) {
+        if !self.in_window {
+            self.message = Some("Only in the Kalipso window".into());
+            return;
+        }
+        // Counted, so asking the same again is still a change the window hears.
+        self.window_asks += 1;
+        let value = format!("{what} {}", self.window_asks);
+        self.to_terminal += &theme::user_var("KALIPSO_DO", &value);
+    }
+
+    /// Whether to offer `command`: those the Kalipso window runs only in it.
+    fn offers(&self, command: &Command) -> bool {
+        self.in_window || !matches!(command.action, Action::Window(_))
     }
 
     /// Shows the focused pane's tab `index`, if it has one.
@@ -3337,6 +3586,14 @@ impl App {
             return;
         };
         match modal {
+            Modal::Shell { term, cwd } => match (key.code, key.modifiers) {
+                (KeyCode::Esc, _) => self.modal = None,
+                (KeyCode::Char('o'), KeyModifiers::CONTROL) => {
+                    let dir = term.cwd().unwrap_or_else(|| cwd.clone());
+                    self.open_project(dir);
+                }
+                _ => term.on_key(key, &mut false),
+            },
             Modal::Confirm { .. } => match key.code {
                 KeyCode::Char('y' | 'Y') => {
                     if let Some(Modal::Confirm { then, .. }) = self.modal.take() {
@@ -3475,6 +3732,35 @@ impl App {
     /// popover's button.
     fn on_modal_mouse(&mut self, mouse: MouseEvent) {
         let anchored = self.anchor;
+        if let Some(Modal::Shell { term, cwd }) = &mut self.modal {
+            let inside = (self.modal_area).contains(Position::new(mouse.column, mouse.row));
+            self.needs_draw = true;
+            match mouse.kind {
+                MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if inside => {
+                    let up = mouse.kind == MouseEventKind::ScrollUp;
+                    term.wheel(up, mouse.column, mouse.row);
+                }
+                MouseEventKind::Down(MouseButton::Left) => {
+                    if self.modal_hits.at(mouse.column, mouse.row).is_some() {
+                        let dir = term.cwd().unwrap_or_else(|| cwd.clone());
+                        return self.open_project(dir);
+                    }
+                    if inside {
+                        return;
+                    }
+                    // Outside closes it, and runs the footer item clicked, unless it's its button.
+                    self.modal = None;
+                    if let Some((command, rect)) = self.footer_at(mouse.column, mouse.row)
+                        && Some(rect) != anchored
+                    {
+                        self.anchor = Some(rect);
+                        self.run_command(command);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         let row = self.modal_hits.at(mouse.column, mouse.row);
         let tab = self.modal_tabs.at(mouse.column, mouse.row);
         let inside = (self.modal_area).contains(Position::new(mouse.column, mouse.row));
@@ -3576,9 +3862,30 @@ impl App {
         let text = |err: std::io::Error| err.to_string();
         match then {
             Then::Quit => self.should_quit = true,
-            Then::Welcome => {
-                self.welcome = true;
+            Then::Switch(folder) => {
+                self.switch = Some(folder);
                 self.should_quit = true;
+            }
+            Then::NewProject => {
+                let dir = typed_folder(value.trim(), &self.projects_dir());
+                if fs::read_dir(&dir).is_ok_and(|mut entries| entries.next().is_some()) {
+                    let shown = welcome::tilde(&dir, &home());
+                    return Err(format!(
+                        "{shown} isn't empty: open it from the Project popover"
+                    ));
+                }
+                fs::create_dir_all(&dir).map_err(text)?;
+                // A project works without git too, so this failing doesn't stop it.
+                let _ = changes::init(&dir);
+                self.open_project(dir.canonicalize().unwrap_or(dir));
+            }
+            Then::Clone => self.clone_repo(value.trim())?,
+            Then::RunTask => {
+                self.set_focus(Focus::Claude);
+                (self.claude.new_shell_in(&self.root))
+                    .map_err(|err| format!("Can't open a terminal: {err}"))?;
+                // Typed, so it waits for the shell to start, and Enter runs it.
+                self.claude.type_text(&format!("{value}\r"));
             }
             Then::Update(tag) => {
                 let title = format!("Updating Kalipso to {tag}. It reopens when done.");
@@ -3815,6 +4122,7 @@ impl App {
                 *shown = rank(items, filter);
                 *selected = 0;
             }
+            Some(Modal::Shell { term, .. }) => term.paste(text),
             Some(Modal::Confirm { .. } | Modal::Wait(_)) => {}
             None if self.ask.is_some() => {
                 if let Some(ask) = &mut self.ask {
@@ -4064,7 +4372,10 @@ impl App {
         }
         self.draw_selection(frame);
         self.draw_footer(frame, self.areas.status);
-        if let Some(modal) = &self.modal {
+        if let Some(Modal::Shell { term, cwd }) = &mut self.modal {
+            let shown = welcome::tilde(cwd, &home());
+            (self.modal_area, self.modal_hits) = draw_shell(frame, term, &shown, self.anchor);
+        } else if let Some(modal) = &self.modal {
             let timeframes = market::TIMEFRAMES.map(|(label, ..)| label.to_owned());
             let tabs = match modal {
                 Modal::Pick {
@@ -4130,7 +4441,7 @@ impl App {
             let command = commands::named(name).expect("a footer button's command");
             let kind = match command.action {
                 Action::Popover(kind) => Some(kind),
-                Action::Keys(_) => None,
+                Action::Keys(_) | Action::Window(_) => None,
             };
             let mark = if kind.is_some() { " ▴ " } else { " " };
             let width = (label.width() + 1 + mark.width()) as u16;

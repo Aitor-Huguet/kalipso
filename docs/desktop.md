@@ -22,7 +22,17 @@ They are documented in the
 [wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings). Its shell, prompt and
 git settings aren't part of Kalipso.
 
-Kalipso already passes the Alt keys through to [kalipso-cli](cli.md) while it runs.
+Kalipso already passes the Alt keys through to [kalipso-cli](cli.md) while it runs, and adds:
+
+| Key | Action |
+|---|---|
+| Alt+Shift+↑/↓/←/→ | Split: a terminal above, below, left or right of Kalipso, in the project's folder and Kalipso's theme. Also in F1 and the Layout popover |
+| Alt+←/→ | Kalipso's tabs, then on into the split beside it, as if its panes were more tabs. Coming back in lands on Kalipso's nearest tab |
+| Alt+↑/↓ | The split above or below |
+| Ctrl+Shift+T | A new Kalipso in a new tab, on the welcome: another project, with its own session. The tab bar's **+** does the same, and tabs are named after their project. Also "New window" in the Project popover |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (Ctrl+PgDn / Ctrl+PgUp too) |
+
+Right Alt (AltGr) can't switch tabs: WezTerm sees AltGr+← as a plain ←.
 
 ## What's been tried
 
