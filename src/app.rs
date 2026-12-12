@@ -4119,9 +4119,8 @@ impl App {
         .areas(area);
         let chip = Style::new().fg(Color::Black).bg(theme::accent());
         // Not bold: terminals brighten bold black, which then fades into the accent.
-        let title = Span::styled(self.focus.title(), chip);
-        let mut x = left.x + title.width() as u16;
-        let mut spans = vec![title];
+        let mut x = left.x;
+        let mut spans = Vec::new();
         // A message or a mode's keys hide the buttons it needs the room of, until it goes.
         let notice = self.notice();
         let room = notice
