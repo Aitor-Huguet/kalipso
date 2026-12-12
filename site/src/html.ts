@@ -1,5 +1,7 @@
 // The site's page templates. build.ts fills them; main.ts and home.ts bring them to life.
 
+import { type Icon, icon, sea } from './icons.ts';
+
 /** accent is the cursor, or the foreground when the cursor is too dark to read on bg. */
 export type Theme = { name: string; bg: string; fg: string; cursor: string; accent: string };
 export type Agent = { key: string; label: string; program: string; install: string };
@@ -40,11 +42,13 @@ export function layout(o: {
   root: string;
   title: string;
   desc: string;
-  tab: Tab;
+  tab: Tab | '';
   mode: string;
   body: string;
   bodyClass: string;
   scripts?: string[];
+  /** The page's absolute URL on kalipso.sh, or '' where the site isn't served from there. */
+  canonical?: string;
 }) {
   const { f, root } = o;
   const [first] = f.themes;
@@ -68,15 +72,21 @@ export function layout(o: {
 <title>${esc(o.title)}</title>
 <meta name="description" content="${esc(o.desc)}">
 <meta name="theme-color" content="${first.bg}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kalipso">
 <meta property="og:title" content="${esc(o.title)}">
 <meta property="og:description" content="${esc(o.desc)}">
-<link rel="icon" href="${root}logo.svg" type="image/svg+xml">
+<meta name="twitter:card" content="summary_large_image">
+${o.canonical ? `<link rel="canonical" href="${o.canonical}">
+<meta property="og:url" content="${o.canonical}">
+<meta property="og:image" content="${new URL('/og.png', o.canonical)}">
+` : ''}<link rel="icon" href="${root}logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="${root}style.css">
 <style>:root{${vars}}</style>
-<script>try{const v=JSON.parse(localStorage.getItem('kalipso.vars')||'{}');for(const k in v)document.documentElement.style.setProperty('--'+k,v[k])}catch{}</script>
+<script>document.documentElement.classList.add('js');try{const v=JSON.parse(localStorage.getItem('kalipso.vars')||'{}');for(const k in v)document.documentElement.style.setProperty('--'+k,v[k])}catch{}</script>
 ${scripts}
 </head>
 <body class="${o.bodyClass}" data-root="${root}" data-version="${f.version}">
@@ -89,9 +99,10 @@ ${scripts}
   </nav>
   <span class="grow"></span>
   <button class="search" data-cmd="find" aria-label="Search the docs"><span>search</span><kbd>Ctrl</kbd><kbd>P</kbd></button>
-  <a class="gh" href="${GITHUB}">github ↗</a>
+  <a class="gh" href="${GITHUB}">${icon('github')}github ↗</a>
 </header>
 ${o.body}
+${o.bodyClass === 'docs' ? '' : siteFooter(f, root)}
 <footer class="foot">
   <span class="mode">${o.mode}</span>
   <button data-pop="keys" aria-haspopup="true">Keys <i>▴</i></button>
@@ -100,7 +111,7 @@ ${o.body}
   ${o.bodyClass === 'docs' ? '<button data-cmd="files" class="files-btn">Files</button><button data-cmd="term">Terminal</button>' : ''}
   <span class="ticker" id="ticker" aria-live="off"></span>
   <a class="branch" href="${GITHUB}/tree/main">⎇ main</a>
-  <a class="ver" id="ver" href="${GITHUB}/releases">v${f.version}</a>
+  <a class="ver" id="ver" href="${root}changelog/" title="Changelog">v${f.version}</a>
 </footer>
 ${popovers(f)}
 <div class="palette" id="palette" hidden>
@@ -114,6 +125,43 @@ ${popovers(f)}
 </body>
 </html>
 `;
+}
+
+/** The maker's mark: Nexow's wordmark, as a mask so it wears the theme's colors. */
+const builtBy = () =>
+  `<a class="nexow" href="https://nexow.studio" aria-label="Built by Nexow"><span aria-hidden="true">Built by</span><i aria-hidden="true"></i></a>`;
+
+const LEGAL: [Icon, string, string][] = [
+  ['scale', 'License', 'license/'],
+  ['lock', 'Privacy', 'privacy/'],
+  ['shield', 'Security', 'security/'],
+  ['tag', 'Changelog', 'changelog/'],
+];
+
+/** The bottom of every page but the docs': where to go next, the fine print, and who made it. */
+function siteFooter(f: Facts, root: string) {
+  const cols: [string, [Icon, string, string][]][] = [
+    ['Product', [['play', 'Tour', '#tour'], ['users', 'Agents', '#agents'], ['palette', 'Themes', '#themes'], ['download', 'Install', 'install/'], ['tag', 'Changelog', 'changelog/']]],
+    ['Learn', [['book', 'Docs', 'docs/'], ['terminal', 'Tutorials', 'tutorials/'], ['question', 'FAQ', 'docs/faq/'], ['buoy', 'Troubleshooting', 'docs/troubleshooting/']]],
+    ['Project', [['github', 'GitHub', GITHUB], ['download', 'Releases', `${GITHUB}/releases`], ['columns', 'Compare', 'compare/'], ['shield', 'Security', 'security/']]],
+    ['Legal', [['scale', 'License', 'license/'], ['lock', 'Privacy', 'privacy/']]],
+  ];
+  const link = ([ic, label, href]: [Icon, string, string]) =>
+    `<a href="${href.startsWith('http') ? href : root + href}">${icon(ic)}${label}</a>`;
+  return `<footer class="site">
+  <div class="cols">
+    <div class="about">
+      <a class="brand" href="${root}"><img src="${root}logo.svg" alt="" width="20" height="20"><b>&gt;_</b> kalipso</a>
+      <p>The multi-agent IDE that lives in your terminal.</p>
+      <p class="muted">v${f.version} · MIT · no telemetry</p>
+    </div>
+    ${cols.map(([head, links]) => `<nav aria-label="${head}"><b>${head}</b>${links.map(link).join('')}</nav>`).join('\n    ')}
+  </div>
+  <div class="legal">
+    <span>© 2025–${new Date().getFullYear()} Alex Colls Outumuro · <a href="${root}license/">MIT License</a></span>
+    ${builtBy()}
+  </div>
+</footer>`;
 }
 
 export const KEYS: [string, string][] = [
@@ -195,6 +243,7 @@ export function ide(f: Facts, root: string, page: Page, pages: Page[]) {
       <article class="doc">${page.html}</article>
       <nav class="pager" aria-label="Pages">${pager}</nav>
       ${edit}
+      <footer class="colophon"><nav aria-label="Fine print">${LEGAL.map(([ic, label, href]) => `<a href="${root}${href}">${icon(ic)}${label}</a>`).join('')}</nav>${builtBy()}</footer>
     </div>
   </section>
   <div class="gutter" data-resize="3" aria-hidden="true"></div>
@@ -255,8 +304,13 @@ const LANGUAGES = [
 /** How many the editor highlights: a unit test in tests/unit/editor.rs keeps it true. */
 const LANGUAGE_COUNT = 180;
 
-const FEATURES: [string, string, string, string][] = [
+/** The home page's feature cards: [box title, icon, heading, text, ASCII art]. */
+const features = (f: Facts): [string, Icon, string, string, string][] => {
+  const [major, minor] = f.version.split('.').map(Number);
+  const before = `${major}.${Math.max(0, minor - 1)}.0`;
+  return [
   [
+    'git',
     'git',
     'Git, without leaving',
     'The Changes tab lists every changed file with its +/− lines. History draws the branch graph. Compare branches, cherry-pick a commit, take a file from another branch.',
@@ -267,6 +321,7 @@ const FEATURES: [string, string, string, string][] = [
   ],
   [
     'claude',
+    'sparkle',
     'Claude sees your editor',
     'Claude Code connects as the IDE: it sees the open file and selection. Alt+K mentions them. Its edits arrive as diffs you accept with Ctrl+S.',
     `<i>&gt;</i> @src/wave.rs<b class="a">#L4-9</b> make the
@@ -275,7 +330,18 @@ const FEATURES: [string, string, string, string][] = [
 <b class="g">+ pub fn swell(x: f32, height: f32)</b>`,
   ],
   [
+    'ask',
+    'chat',
+    'Ask in place',
+    'Ctrl+K asks Claude about the selection, right by the cursor. Tab switches to Edit: the rewrite lands as one step Ctrl+Z undoes. On a line with a problem, it offers the fix.',
+    `<b class="a">Ask</b> <i>Edit · Tab switches</i>
+<i>&gt;</i> why f32 for the height?
+<b class="g">Waves need fractions,</b>
+<b class="g">and f32 is plenty.</b>`,
+  ],
+  [
     'commit',
+    'check',
     'Commits, written for you',
     'Press c and Claude groups your changes into Conventional Commits, one per feature or fix, with no AI attribution. P writes the pull request, r reviews.',
     `<b class="g">feat</b>(wave): take the height
@@ -284,7 +350,18 @@ const FEATURES: [string, string, string, string][] = [
 <i>y commits · Esc cancels</i>`,
   ],
   [
+    'find',
+    'search',
+    'Find anything',
+    'Ctrl+P finds a file from a few letters of its name. Alt+F searches the text of the whole project. Both skip gitignored and private files.',
+    `<b class="a">Ctrl+P</b> wav<b class="a">▏</b>
+<b class="a">›</b> src/<b class="y">wav</b>e.rs
+  tests/<b class="y">wav</b>es.rs
+<i>2 of 6 files</i>`,
+  ],
+  [
     'preview',
+    'eye',
     'Previews, not just text',
     'Markdown opens the way GitHub renders it, and SVGs and images as pictures. The Preview and Code buttons at the top right, or Alt+V, flip a file to its text.',
     `README.md        <b class="a">Preview</b> <i>Code</i>
@@ -294,6 +371,7 @@ const FEATURES: [string, string, string, string][] = [
   ],
   [
     'safe',
+    'shield',
     'Safe to open anything',
     'Language servers run project code, so each asks first. Git never runs programs a repository’s own config names. Claude Code keeps your permission mode.',
     `<b class="y">?</b> Start rust-analyzer for
@@ -303,22 +381,25 @@ const FEATURES: [string, string, string, string][] = [
   ],
   [
     'update',
+    'refresh',
     'Updates itself',
     'It checks for a release every hour, asks once you pause with nothing unsaved, then reopens in the same folder with Claude’s conversation intact.',
     `<b class="y">Update and reopen?</b>
-  v0.15.0 <b class="a">→</b> v0.16.0
+  v${before} <b class="a">→</b> v${f.version}
   <b class="a">y</b> install · <b>n</b> later
 <b class="g">✓</b> checksum verified`,
   ],
   [
     'footer',
+    'gauge',
     'A footer with opinions',
     'Popovers for keys, Claude’s model and effort, every agent’s skills, git, layout, theme and project stats, plus live market quotes, because a build is a good time to check the VIX.',
     `<b>Keys▴</b> <b>Claude▴</b> <b>Skills▴</b> <b>Git▴</b>
 <i>VIX</i> 14.2 <b class="g">▲</b> <i>BTC</i> <b class="r">▼</b>
-<b class="m">⎇</b> main <b class="g">↑1</b> <i>·</i> v0.16.0`,
+<b class="m">⎇</b> main <b class="g">↑1</b> <i>·</i> v${f.version}`,
   ],
-];
+  ];
+};
 
 /** The home page. */
 export function home(f: Facts, root: string) {
@@ -329,15 +410,21 @@ export function home(f: Facts, root: string) {
     <p class="boot" aria-hidden="true"><span id="boot"></span><em class="cursor"></em></p>
     <h1 class="title">Kalipso</h1>
     <p class="lede">The multi-agent IDE that lives in your terminal.</p>
-    <p class="sub">Files, an editor, git and as many agent sessions as you like, side by side: <b>Claude Code</b>, <b>Codex</b>, <b>Antigravity CLI</b>, <b>OpenCode</b>, <b>Copilot CLI</b> and seven more, each with its own model and skills. Open source, written in Rust with Ratatui, and shipped in its own WezTerm.</p>
+    <p class="sub">Files, an editor, git and every coding agent you use, side by side: <b>Claude Code</b>, <b>Codex</b>, <b>Antigravity CLI</b>, <b>OpenCode</b>, <b>Copilot CLI</b> and seven more. Run as many sessions as you like, each with its own model and skills.</p>
   </div>
   <div class="island" id="install">
     ${installer('hero')}
     <div class="ctas">
-      <a class="btn primary" href="${root}docs/">Read the docs</a>
-      <a class="btn" href="#tour">Take the tour ↓</a>
-      <a class="btn" href="${root}tutorials/">Tutorials</a>
+      <a class="btn primary" href="${root}docs/">${icon('book')}Read the docs</a>
+      <a class="btn" href="#tour">${icon('play')}Take the tour</a>
+      <a class="btn" href="${root}tutorials/">${icon('terminal')}Tutorials</a>
     </div>
+    <ul class="trust">
+      <li>${icon('scale')}MIT licensed</li>
+      <li>${icon('cog')}Written in Rust</li>
+      <li>${icon('eyeoff')}No telemetry</li>
+      <li>${icon('window')}Linux · macOS · Windows</li>
+    </ul>
   </div>
   <p class="epigraph">In the <i>Odyssey</i>, Calypso kept Odysseus on her island for seven years.<br>Kalipso just keeps you in your terminal.</p>
 </section>
@@ -364,7 +451,7 @@ export function home(f: Facts, root: string) {
 
 <section class="block" id="agents">
   <b class="ptitle"><span>2</span> agents</b>
-  <header class="head"><h2>Many agents.<br>Many sessions.</h2><p>Kalipso is multi-agent, not one assistant. Run as many sessions as you like side by side, each with the tool, model and skills its task needs: Claude Code on Opus refactoring, a second Claude tab on Haiku answering questions, Codex fixing a test on its own branch. Alt+T opens a tab and asks what to run in it. Press a key to look one up.</p></header>
+  <header class="head"><h2>Many agents.<br>Many sessions.</h2><p>Not one assistant: as many sessions as you like, each with the agent, model and skills its task needs. Claude Code on Opus refactors while a second Claude tab on Haiku answers questions and Codex fixes a test on its own branch. Alt+T opens a tab and asks what to run; press a key here to look one up.</p></header>
   <div class="agents">
     <div class="menu" role="group" aria-label="New tab: pick a program">
       <b class="ptitle">New tab</b>
@@ -374,10 +461,10 @@ export function home(f: Facts, root: string) {
     <div class="agent" aria-live="polite">${agentPanels(f)}</div>
   </div>
   <ul class="pillars">
-    <li><b>tools</b>Twelve agents’ own CLIs and plain shells, mixed freely, two tabs of one agent included. Each runs unmodified, with your login, settings, MCP servers and permission rules.</li>
-    <li><b>models</b>The Claude popover sets the model and effort each new Claude tab starts with, from Fable 5.2 to Haiku 5.5 and low to max. The other agents use their own models and providers.</li>
-    <li><b>skills</b>The Skills popover lists every agent’s skills, types one into the right tab (<code>/name</code>, <code>$name</code>, <code>@name</code>…) and turns them on or off in each agent’s own settings.</li>
-    <li><b>sessions</b>Reopen Kalipso and Claude’s tabs resume their conversations, and each other agent’s first tab its last session. Give each a worktree, then compare and cherry-pick their branches.</li>
+    <li data-reveal><b>${icon('terminal')}tools</b>Twelve agents’ own CLIs and plain shells, mixed freely, two tabs of one agent included. Each runs unmodified, with your login, settings, MCP servers and permission rules.</li>
+    <li data-reveal><b>${icon('cpu')}models</b>The Claude popover sets the model and effort each new Claude tab starts with, from Fable 5.2 to Haiku 5.5 and low to max. The other agents use their own models and providers.</li>
+    <li data-reveal><b>${icon('wand')}skills</b>The Skills popover lists every agent’s skills, types one into the right tab (<code>/name</code>, <code>$name</code>, <code>@name</code>…) and turns them on or off in each agent’s own settings.</li>
+    <li data-reveal><b>${icon('layers')}sessions</b>Reopen Kalipso and Claude’s tabs resume their conversations, and each other agent’s first tab its last session. Give each a worktree, then compare and cherry-pick their branches.</li>
   </ul>
 </section>
 
@@ -391,7 +478,7 @@ export function home(f: Facts, root: string) {
   <b class="ptitle"><span>4</span> features</b>
   <header class="head"><h2>Everything,<br>in reach.</h2><p>What VS Code and Cursor put in sidebars, Kalipso puts one Alt key away.</p></header>
   <div class="fgrid">
-    ${FEATURES.map(([id, title, text, art]) => `<article class="feature"><b class="ptitle">${id}</b><pre aria-hidden="true">${art}</pre><h3>${title}</h3><p>${text}</p></article>`).join('')}
+    ${features(f).map(([id, ic, title, text, art]) => `<article class="feature" data-reveal><b class="ptitle">${id}</b><pre aria-hidden="true">${art}</pre><h3>${icon(ic)}${title}</h3><p>${text}</p></article>`).join('')}
   </div>
 </section>
 
@@ -400,10 +487,10 @@ export function home(f: Facts, root: string) {
   <header class="head"><h2>Every language.<br>Read well.</h2><p>The editor highlights over ${LANGUAGE_COUNT} languages and file formats with bat’s grammars, in the colors of your theme, and knows files such as Dockerfile and Makefile by name. Markdown and SVG open as a preview you can flip to code, and images open as pictures.</p></header>
   <ul class="langs">${LANGUAGES.map((l) => `<li>${esc(l)}</li>`).join('')}<li class="more">and ${LANGUAGE_COUNT - LANGUAGES.length} more</li></ul>
   <ul class="pillars">
-    <li><b>highlighting</b>Over ${LANGUAGE_COUNT} grammars, from Rust to Zig and TOML to Terraform, found by extension, by file name or by the first line.</li>
-    <li><b>language servers</b>Go to definition and problems for Rust, Python, TypeScript and JavaScript, Go and C/C++. Each asks before it starts, because it runs the project’s code.</li>
-    <li><b>markdown</b>A preview the way GitHub renders it: headings, tables, task lists, alerts and highlighted code. It follows your unsaved edits.</li>
-    <li><b>pictures</b>SVG, PNG, JPEG, GIF, WebP, BMP and ICO, fitted to the pane: real pixels in WezTerm, kitty and iTerm2, half blocks elsewhere.</li>
+    <li data-reveal><b>${icon('braces')}highlighting</b>Over ${LANGUAGE_COUNT} grammars, from Rust to Zig and TOML to Terraform, found by extension, by file name or by the first line.</li>
+    <li data-reveal><b>${icon('plug')}language servers</b>Go to definition and problems for Rust, Python, TypeScript and JavaScript, Go and C/C++. Each asks before it starts, because it runs the project’s code.</li>
+    <li data-reveal><b>${icon('file')}markdown</b>A preview the way GitHub renders it: headings, tables, task lists, alerts and highlighted code. It follows your unsaved edits.</li>
+    <li data-reveal><b>${icon('image')}pictures</b>SVG, PNG, JPEG, GIF, WebP, BMP and ICO, fitted to the pane: real pixels in WezTerm, kitty and iTerm2, half blocks elsewhere.</li>
   </ul>
 </section>
 
@@ -411,10 +498,10 @@ export function home(f: Facts, root: string) {
   <b class="ptitle"><span>6</span> programs</b>
   <header class="head"><h2>Two programs,<br>one idea.</h2><p>Use them together, or bring kalipso-cli to the terminal you already love.</p></header>
   <div class="programs">
-    <article><h3><span>&gt;_</span> Kalipso</h3><p>The desktop terminal: WezTerm with a curated config, ten live-switchable themes and FiraCode Nerd Font. It opens kalipso-cli in the folder you start it from. Nothing else to install.</p>
-      <dl><dt>Linux x86_64</dt><dd class="ok">tested</dd><dt>macOS, Apple silicon</dt><dd>not run by hand</dd><dt>Windows x86_64</dt><dd>not run by hand</dd></dl></article>
-    <article><h3><span>▦</span> kalipso-cli</h3><p>The IDE itself, in any terminal: project files, git changes and history, an editor that highlights over ${LANGUAGE_COUNT} languages and previews Markdown, SVG and images, language servers, and as many sessions of Claude Code, eleven other coding agents and terminals as you like.</p>
-      <dl><dt>Linux x86_64</dt><dd class="ok">tested</dd><dt>macOS, Apple silicon</dt><dd>test suite passes</dd><dt>Windows</dt><dd>through WSL</dd></dl></article>
+    <article data-reveal><h3>${icon('window')}Kalipso</h3><p>The desktop terminal: WezTerm with a curated config, ten live-switchable themes and FiraCode Nerd Font. It opens kalipso-cli in the folder you start it from. Nothing else to install.</p>
+      <dl><dt>Linux x86_64</dt><dd class="ok">tested by hand</dd><dt>macOS, Apple silicon</dt><dd>built in CI, not yet tried by hand</dd><dt>Windows x86_64</dt><dd>built in CI, not yet tried by hand</dd></dl></article>
+    <article data-reveal><h3>${icon('terminal')}kalipso-cli</h3><p>The IDE itself, in any terminal: project files, git changes and history, an editor that highlights over ${LANGUAGE_COUNT} languages and previews Markdown, SVG and images, language servers, and as many sessions of Claude Code, eleven other coding agents and terminals as you like.</p>
+      <dl><dt>Linux x86_64</dt><dd class="ok">tested by hand</dd><dt>macOS, Apple silicon</dt><dd class="ok">test suite passes</dd><dt>Windows</dt><dd>through WSL</dd></dl></article>
   </div>
 </section>
 
@@ -422,19 +509,20 @@ export function home(f: Facts, root: string) {
   <b class="ptitle"><span>7</span> credits</b>
   <header class="head"><h2>Built with<br>Ratatui &amp; WezTerm.</h2><p>Kalipso stands on two open-source projects, both MIT-licensed. Thank you to their authors and contributors.</p></header>
   <div class="programs credits">
-    <article><a href="https://ratatui.rs"><img src="${root}ratatui.svg" width="64" height="64" alt="Ratatui logo"></a><h3><a href="https://ratatui.rs">Ratatui</a></h3><p>The Rust library for terminal user interfaces. kalipso-cli draws every pane, tab, popover and the footer with it.</p><p class="links"><a href="https://ratatui.rs">ratatui.rs ↗</a> <a href="https://github.com/ratatui/ratatui">GitHub ↗</a></p></article>
-    <article><a href="https://wezterm.org"><img src="${root}wezterm.svg" width="64" height="64" alt="WezTerm logo"></a><h3><a href="https://wezterm.org">WezTerm</a></h3><p>Wez Furlong’s GPU-accelerated terminal emulator. The Kalipso desktop program is WezTerm, with its own configuration, themes and font.</p><p class="links"><a href="https://wezterm.org">wezterm.org ↗</a> <a href="https://github.com/wezterm/wezterm">GitHub ↗</a></p></article>
+    <article data-reveal><a href="https://ratatui.rs"><img src="${root}ratatui.svg" width="64" height="64" alt="Ratatui logo"></a><h3><a href="https://ratatui.rs">Ratatui</a></h3><p>The Rust library for terminal user interfaces. kalipso-cli draws every pane, tab, popover and the footer with it.</p><p class="links"><a href="https://ratatui.rs">ratatui.rs ↗</a> <a href="https://github.com/ratatui/ratatui">GitHub ↗</a></p></article>
+    <article data-reveal><a href="https://wezterm.org"><img src="${root}wezterm.svg" width="64" height="64" alt="WezTerm logo"></a><h3><a href="https://wezterm.org">WezTerm</a></h3><p>Wez Furlong’s GPU-accelerated terminal emulator. The Kalipso desktop program is WezTerm, with its own configuration, themes and font.</p><p class="links"><a href="https://wezterm.org">wezterm.org ↗</a> <a href="https://github.com/wezterm/wezterm">GitHub ↗</a></p></article>
   </div>
 </section>
 
 <section class="finale">
   <h2>Stay a while.</h2>
-  <p>Kalipso is MIT-licensed and made in the open.</p>
+  ${sea()}
+  <p>MIT-licensed, made in the open, and no account needed.</p>
   <div class="ctas">
-    <a class="btn primary" href="${root}install/">Install</a>
-    <a class="btn" href="${root}docs/">Docs</a>
-    <a class="btn" href="${root}tutorials/">Tutorials</a>
-    <a class="btn" href="${GITHUB}">GitHub ↗</a>
+    <a class="btn primary" href="${root}install/">${icon('download')}Install</a>
+    <a class="btn" href="${root}docs/">${icon('book')}Docs</a>
+    <a class="btn" href="${root}tutorials/">${icon('terminal')}Tutorials</a>
+    <a class="btn" href="${GITHUB}">${icon('github')}GitHub ↗</a>
   </div>
 </section>
 </main>`;
@@ -473,7 +561,7 @@ export function installer(id: string) {
   ];
   return `<div class="installer" data-installer="${id}">
   <div class="os" role="tablist" aria-label="Your system">${os.map(([k, label]) => `<button role="tab" data-os="${k}">${label}</button>`).join('')}</div>
-  ${os.map(([k, , cmd, note, does]) => `<div class="cmd" data-os="${k}" hidden><div class="code" data-lang="${k === 'windows' ? 'powershell' : 'sh'}"><pre><code><b class="ps">${k === 'windows' ? 'PS&gt;' : '$'} </b>${esc(cmd)}</code></pre></div><p>${note}</p><ul class="does">${does.map((d) => `<li>${d}</li>`).join('')}</ul></div>`).join('')}
+  ${os.map(([k, , cmd, note, does]) => `<div class="cmd" data-os="${k}" hidden><div class="code" data-lang="${k === 'windows' ? 'powershell' : 'sh'}"><pre><code><b class="ps">${k === 'windows' ? 'PS&gt;' : '$'} </b>${esc(cmd)}</code></pre></div><p>${note}</p><ul class="does">${does.map((d, i) => `<li style="--i:${i}">${icon('check')}<span>${d}</span></li>`).join('')}</ul></div>`).join('')}
 </div>`;
 }
 
@@ -507,10 +595,10 @@ cargo run --release -- path/to/project</code></pre></div><p class="muted">Rust 1
   <b class="ptitle"><span>3</span> after</b>
   <header class="head"><h2>Then what?</h2></header>
   <ol class="next">
-    <li><b>Open a project.</b> <code>kalipso ~/code/app</code> opens a window there; <code>kalipso-cli .</code> runs in the terminal you’re in.</li>
-    <li><b>Meet your agents.</b> Kalipso starts on the Files tab, so Alt+← goes round to the Terminal pane, where Claude Code runs first. Alt+T adds Codex, OpenCode or any of ten more, each in its own tab, and a missing one offers its installer. Each logs in its own way, and Kalipso never sees those credentials.</li>
-    <li><b>Learn the panes.</b> The <a href="${root}tutorials/">tutorials</a> take ten minutes each. F1 lists every command.</li>
-    <li><b>Forget about updates.</b> They arrive on their own, once you say yes. <a href="${root}docs/installation/#updates">How updates work</a> · <a href="${root}docs/installation/#uninstalling">Uninstalling</a></li>
+    <li data-reveal><b>${icon('folder')}Open a project.</b> <code>kalipso ~/code/app</code> opens a window there; <code>kalipso-cli .</code> runs in the terminal you’re in.</li>
+    <li data-reveal><b>${icon('users')}Meet your agents.</b> Kalipso starts on the Files tab, so <kbd>Alt</kbd>+<kbd>←</kbd> goes round to the Terminal pane, where Claude Code runs first. <kbd>Alt</kbd>+<kbd>T</kbd> adds Codex, OpenCode or any of ten more, each in its own tab, and a missing one offers its installer. Each logs in its own way, and Kalipso never sees those credentials.</li>
+    <li data-reveal><b>${icon('book')}Learn the panes.</b> The <a href="${root}tutorials/">tutorials</a> take ten minutes each. <kbd>F1</kbd> lists every command.</li>
+    <li data-reveal><b>${icon('refresh')}Forget about updates.</b> They arrive on their own, once you say yes. <a href="${root}docs/installation/#updates">How updates work</a> · <a href="${root}docs/installation/#uninstalling">Uninstalling</a> · <a href="${root}changelog/">What changed</a></li>
   </ol>
 </section>
 </main>`;
