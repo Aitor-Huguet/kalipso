@@ -270,7 +270,9 @@ Vue, Svelte and many more. Files such as `Dockerfile`, `Makefile` and `.gitignor
 name.
 
 Markdown and SVG files open as a preview: Markdown as GitHub renders it, with headings, lists,
-task lists, tables, quotes, alerts and highlighted code blocks; SVG as a picture. The **Preview**
+task lists, tables, quotes, alerts, highlighted code blocks and the project's own pictures, at the
+width an `<img>` asks for; SVG as a picture. Pictures from the web, such as badges, show their alt
+text: the preview fetches nothing. The **Preview**
 and **Code** buttons at the top right of the editor, or Alt+V, switch to the text to edit it. The
 preview follows unsaved edits, and ↑/↓, PgUp/PgDn, Home/End and the wheel scroll it.
 
