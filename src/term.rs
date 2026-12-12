@@ -142,8 +142,8 @@ impl Term {
         if let Ok(dir) = std::fs::read_link(format!("/proc/{pid}/cwd")) {
             return Some(dir);
         }
-        // macOS has no /proc.
-        let out = Command::new("lsof")
+        // macOS has no /proc. Its lsof is in /usr/sbin, which a PATH can leave out.
+        let out = Command::new("/usr/sbin/lsof")
             .args(["-a", "-d", "cwd", "-Fn", "-p", &pid.to_string()])
             .stderr(Stdio::null())
             .output()
