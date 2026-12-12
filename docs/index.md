@@ -36,8 +36,23 @@ or the same one on another task or model, with that agent's skills, on its own b
 - **Sessions that come back:** reopen Kalipso and each agent picks up where it left off.
 
 Each agent runs unmodified, with your own login, settings and permission rules. See
-[Using kalipso-cli](cli.md#terminal-pane-agents-and-shells) and the
-[team of agents](tutorials/03-agents.md) tutorial.
+[Coding agents](agents.md) and the [team of agents](tutorials/03-agents.md) tutorial.
+
+## The pieces
+
+A few words the rest of these docs use:
+
+- **Panes:** kalipso-cli's three columns, **1 Files**, **2 Editor** and **3 Terminal**. The focused
+  one has the accent-colored border.
+- **Tabs:** each pane's. Files has Files, Changes and History; the editor a tab per open file; the
+  Terminal pane one per session. Alt+←/→ walk through all of them in a row.
+- **The footer:** the row of buttons under the panes. Those with a ▴ open a **popover** of commands
+  and settings: Project, Keys, Claude, Skills, Git, Layout, Theme and Stats, then the market quotes,
+  the branch and the version.
+- **F1:** every command, with its keys, to filter and run.
+- **The welcome:** what kalipso-cli shows when it has no project to open, and after Alt+O.
+- **Kalipso** and **kalipso-cli:** the desktop program, a terminal window, and the IDE that runs in
+  it or in any other terminal.
 
 ## Where to go
 
@@ -45,11 +60,20 @@ Each agent runs unmodified, with your own login, settings and permission rules. 
 |---|---|
 | Install or update either program | [Installation](installation.md) |
 | Know what the desktop program does and how to remove it | [Kalipso desktop](desktop.md) |
-| Learn the panes, keys, editor, git tabs and search | [Using kalipso-cli](cli.md) |
-| Run several agents at once, with their own models and skills | [A team of agents](tutorials/03-agents.md) |
+| Find your way around the panes, the footer and the themes | [Using kalipso-cli](cli.md) |
+| Edit, preview, and ask Claude about the code in front of you | [Editor](editor.md) |
+| Make, move, rename and delete files | [Files pane](files.md) |
+| Commit, compare branches, open pull requests, read the history | [Git](git.md) |
+| Run several agents at once, with their own models and skills | [Coding agents](agents.md) |
+| Look up a key | [Keyboard shortcuts](keys.md) |
 | Get go-to-definition and diagnostics | [Language servers](language-servers.md) |
+| Know what's saved where, and which requests Kalipso makes | [Settings and files](configuration.md) |
 | Fix Alt keys, tmux, WezTerm or Windows problems | [Troubleshooting](troubleshooting.md) |
-| Build, test and release | [Development](development.md) |
+| Get a quick answer | [FAQ](faq.md) |
+| Build, test, release, or add an agent or a theme | [Development](development.md) |
+
+New here? Start with [Your first session](tutorials/01-first-session.md). The tutorials are short
+walks with real keys to press, five to ten minutes each.
 
 ## Platform status
 
