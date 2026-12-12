@@ -797,7 +797,7 @@ impl App {
                 items.extend(claude::EFFORTS.map(|effort| format!("{EFFORT}{effort}")));
                 items.push(AI_COMPLETE.to_owned());
                 (
-                    "Claude pane: model and effort are for new tabs".to_owned(),
+                    "Claude: model and effort are for new tabs".to_owned(),
                     items,
                 )
             }
