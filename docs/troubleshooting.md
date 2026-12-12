@@ -47,6 +47,54 @@ bind -n M-Up    if -F '#{==:#{pane_current_command},kalipso-cli}' 'send-keys M-U
 bind -n M-Down  if -F '#{==:#{pane_current_command},kalipso-cli}' 'send-keys M-Down'  'select-pane -D'
 ```
 
+## Ctrl+P, Ctrl+B or Alt+F do nothing
+
+In the Terminal pane they belong to the tab's program: Ctrl+P is Claude Code's, Ctrl+B runs its
+command in the background. Move to the Files pane or the editor first (Alt+← or a click), or use
+the footer's **Find** and **Search** buttons, which work from anywhere.
+
+## Shift+Enter sends the message instead of a new line
+
+Your terminal sends Shift+Enter as plain Enter. kalipso-cli tells them apart in the Kalipso window
+and in terminals with the kitty keyboard protocol: kitty, foot, Ghostty, and WezTerm with
+`enable_kitty_keyboard = true` in its config. Elsewhere, Ctrl+J or `\` then Enter add a line.
+
+## Claude Code doesn't see the editor
+
+`/ide` in a Claude tab should list Kalipso. If it doesn't:
+
+- The tab must run inside kalipso-cli: Claude finds the editor through the environment each tab gets.
+  A Claude started in another terminal doesn't.
+- Claude Code and kalipso-cli must agree on Claude's folder. If you set `CLAUDE_CONFIG_DIR`, set it
+  before starting kalipso-cli, so both use it. kalipso-cli writes its lock file in that folder's
+  `ide`.
+
+## Commit messages or a pull request don't come
+
+`c`, `P` and Ctrl+K run `claude -p`, so Claude Code must be installed and logged in: run
+`claude -p hello` in a terminal tab to see what it says. Pull requests also need the
+[GitHub CLI](https://cli.github.com/) logged in (`gh auth status`) and an `origin` remote to push to.
+
+## Pictures look blocky
+
+Pictures show real pixels in terminals that can draw them: the Kalipso window, WezTerm, kitty,
+iTerm2 and those with sixel. Where kalipso-cli can't find a way to draw them, it uses half-height
+blocks instead.
+
+## Colors stay changed after kalipso-cli was killed
+
+Themes set the terminal's own colors, and kalipso-cli puts them back when it quits. If it was killed
+instead, put them back yourself, or open a new terminal:
+
+```sh
+printf '\033]104\007\033]110\007\033]111\007\033]112\007'
+```
+
+## Files can't go to the Trash
+
+Some places have no Trash, such as network drives and WSL. Kalipso then asks before deleting the
+files for good. Say no to keep them.
+
 ## Kalipso opens no window on Windows
 
 It needs an OpenGL driver, which some virtual machines lack. The log in
