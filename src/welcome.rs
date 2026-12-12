@@ -31,7 +31,7 @@ use crate::{modal, session, term, theme};
 pub const VAR: &str = "KALIPSO_WELCOME";
 
 /// kalipso.sh's tutorials and docs, and the code: (kind, title, URL).
-pub const LINKS: [(&str, &str, &str); 14] = [
+pub const LINKS: [(&str, &str, &str); 16] = [
     (
         "Tutorial",
         "Your first session",
@@ -69,6 +69,12 @@ pub const LINKS: [(&str, &str, &str); 14] = [
         "https://kalipso.sh/docs/installation/",
     ),
     ("Docs", "Using kalipso-cli", "https://kalipso.sh/docs/cli/"),
+    ("Docs", "Coding agents", "https://kalipso.sh/docs/agents/"),
+    (
+        "Docs",
+        "Keyboard shortcuts",
+        "https://kalipso.sh/docs/keys/",
+    ),
     (
         "Docs",
         "Kalipso desktop",
