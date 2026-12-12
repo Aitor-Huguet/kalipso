@@ -14,8 +14,18 @@ use unicode_width::UnicodeWidthStr;
 use crate::editor::{syntax, syntax_for_token, to_style};
 use crate::theme;
 
-/// `text` as lines `width` columns wide. Code blocks and tables keep their lines whole.
-pub fn render(text: &str, width: u16) -> Vec<Line<'static>> {
+/// A picture from the project, for the preview to draw over its alt text's lines.
+#[derive(Debug, PartialEq)]
+pub struct Image {
+    pub lines: std::ops::Range<usize>,
+    pub src: String,
+    /// The width the page asks for, in pixels.
+    pub width: Option<u32>,
+}
+
+/// `text` as lines `width` columns wide, and the pictures from the project it shows. Code blocks
+/// and tables keep their lines whole.
+pub fn render(text: &str, width: u16) -> (Vec<Line<'static>>, Vec<Image>) {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_STRIKETHROUGH
@@ -29,7 +39,12 @@ pub fn render(text: &str, width: u16) -> Vec<Line<'static>> {
     }
     out.flush();
     out.trim();
-    out.lines
+    (out.lines, out.images)
+}
+
+/// Whether an image comes from the project rather than the web.
+fn local(src: &str) -> bool {
+    !src.is_empty() && !src.contains(':') && !src.starts_with(['#', '/'])
 }
 
 /// Whether a line is only the space between blocks, with any quote bars and indent.
@@ -55,6 +70,9 @@ struct Out {
     marker: Option<String>,
     code: Option<(String, String)>,
     table: Option<Table>,
+    images: Vec<Image>,
+    /// The picture being written, and the line it starts on.
+    figure: Option<(String, usize)>,
 }
 
 struct List {
@@ -146,6 +164,53 @@ impl Out {
         }
     }
 
+    /// Starts a picture from the project on lines of its own.
+    fn start_figure(&mut self, src: &str) {
+        self.flush();
+        self.figure = Some((src.to_owned(), self.lines.len()));
+    }
+
+    fn end_figure(&mut self, width: Option<u32>) {
+        if let Some((src, start)) = self.figure.take() {
+            self.flush();
+            let lines = start..self.lines.len();
+            self.images.push(Image { lines, src, width });
+        }
+    }
+
+    /// The text of some HTML. A picture from the project goes on lines of its own, and another
+    /// image shows its alt text.
+    fn html(&mut self, html: &str) -> String {
+        static IMG: OnceLock<regex::Regex> = OnceLock::new();
+        static ATTR: OnceLock<regex::Regex> = OnceLock::new();
+        static TAG: OnceLock<regex::Regex> = OnceLock::new();
+        let img = IMG.get_or_init(|| regex::Regex::new(r"(?i)<img\b[^>]*>").expect("regex"));
+        let attr = ATTR.get_or_init(|| {
+            regex::Regex::new(r#"(?i)\b(src|alt|width)\s*=\s*"([^"]*)""#).expect("regex")
+        });
+        let tag = TAG.get_or_init(|| regex::Regex::new(r"<[^>]*>").expect("regex"));
+        let text = img.replace_all(html, |found: &regex::Captures| {
+            let (mut src, mut alt, mut width) = ("", "", None);
+            for pair in attr.captures_iter(&found[0]) {
+                let value = pair.get(2).map_or("", |v| v.as_str());
+                match pair[1].to_ascii_lowercase().as_str() {
+                    "src" => src = value,
+                    "alt" => alt = value,
+                    _ => width = value.parse().ok(),
+                }
+            }
+            if self.table.is_none() && local(src) {
+                self.start_figure(src);
+                self.text(&format!("▣ {alt}"), muted().add_modifier(Modifier::ITALIC));
+                self.end_figure(width);
+                String::new()
+            } else {
+                format!("▣ {alt}")
+            }
+        });
+        tag.replace_all(&text, "").trim().to_owned()
+    }
+
     fn rule(&mut self) {
         let line = Line::styled("─".repeat(self.width), muted());
         self.lines.push(line);
@@ -177,13 +242,18 @@ impl Out {
             }
             // A block's lines each on a line of their own.
             Event::Html(html) => {
-                let text = strip_html(&html);
+                let text = self.html(&html);
                 if !text.is_empty() {
                     self.text(&text, self.style());
                     self.flush();
                 }
             }
-            Event::InlineHtml(html) => self.text(&strip_html(&html), self.style()),
+            Event::InlineHtml(html) => {
+                let text = self.html(&html);
+                if !text.is_empty() {
+                    self.text(&text, self.style());
+                }
+            }
             Event::FootnoteReference(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {}
         }
     }
@@ -292,7 +362,10 @@ impl Out {
                     .fg(Color::LightBlue)
                     .add_modifier(Modifier::UNDERLINED)
             }),
-            Tag::Image { .. } => {
+            Tag::Image { dest_url, .. } => {
+                if self.table.is_none() && local(&dest_url) {
+                    self.start_figure(&dest_url);
+                }
                 self.text("▣ ", muted());
                 self.push_style(|_| muted().add_modifier(Modifier::ITALIC));
             }
@@ -354,12 +427,12 @@ impl Out {
                     }
                 }
             }
-            TagEnd::Emphasis
-            | TagEnd::Strong
-            | TagEnd::Strikethrough
-            | TagEnd::Link
-            | TagEnd::Image => {
+            TagEnd::Emphasis | TagEnd::Strong | TagEnd::Strikethrough | TagEnd::Link => {
                 self.styles.pop();
+            }
+            TagEnd::Image => {
+                self.styles.pop();
+                self.end_figure(None);
             }
             _ => {}
         }
@@ -473,17 +546,6 @@ fn wrap(spans: &[Span<'static>], room: usize) -> Vec<Vec<Span<'static>>> {
         }
     }
     lines
-}
-
-/// The text of some HTML, with each image as its alt text.
-fn strip_html(html: &str) -> String {
-    static IMG: OnceLock<regex::Regex> = OnceLock::new();
-    static TAG: OnceLock<regex::Regex> = OnceLock::new();
-    let img = IMG
-        .get_or_init(|| regex::Regex::new(r#"(?i)<img[^>]*?alt="([^"]*)"[^>]*>"#).expect("regex"));
-    let tag = TAG.get_or_init(|| regex::Regex::new(r"<[^>]*>").expect("regex"));
-    let text = img.replace_all(html, "▣ $1");
-    tag.replace_all(&text, "").trim().to_owned()
 }
 
 #[cfg(test)]

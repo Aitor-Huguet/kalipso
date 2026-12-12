@@ -1172,9 +1172,49 @@ struct Preview {
 }
 
 enum Drawn {
-    Lines(Vec<Line<'static>>),
+    Lines(Vec<Line<'static>>, Vec<Figure>),
     Picture(Box<media::Shown>),
     Failed(String),
+}
+
+/// A picture in a Markdown preview, over the blank lines kept for it.
+struct Figure {
+    line: usize,
+    size: ratatui::layout::Size,
+    shown: media::Shown,
+}
+
+/// The Markdown's lines with each picture from the project in place of its alt text, on as many
+/// blank lines as it is tall. One that can't be shown keeps its alt text.
+// ponytail: decodes the pictures again whenever the page is drawn anew (an edit, a resize); keep
+// them decoded if big screenshots make dragging a border stutter.
+fn figures(
+    lines: Vec<Line<'static>>,
+    images: Vec<markdown::Image>,
+    dir: &Path,
+    room: u16,
+) -> Drawn {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut figures = Vec::new();
+    let mut next = 0;
+    for image in images {
+        out.extend_from_slice(&lines[next..image.lines.start]);
+        let src = image.src.split(['?', '#']).next().unwrap_or_default();
+        match media::figure(&dir.join(src), image.width, room, MAX_FILE_BYTES) {
+            Ok((shown, size)) => {
+                figures.push(Figure {
+                    line: out.len(),
+                    size,
+                    shown,
+                });
+                out.resize(out.len() + usize::from(size.height), Line::default());
+            }
+            Err(_) => out.extend_from_slice(&lines[image.lines.clone()]),
+        }
+        next = image.lines.end;
+    }
+    out.extend_from_slice(&lines[next..]);
+    Drawn::Lines(out, figures)
 }
 
 /// A change Claude asked to show with openDiff, and the call waiting for the answer.
@@ -1247,7 +1287,7 @@ impl Doc {
         // A column of margin on each side, as a page has.
         let page = area.inner(ratatui::layout::Margin::new(1, 0));
         let key = match self.kind {
-            Some(Kind::Markdown) => (self.buf.revision(), page.width, 0, (0, 0)),
+            Some(Kind::Markdown) => (self.buf.revision(), page.width, 0, media::cell_size()),
             // ponytail: drawn again on every resize (~0.1–0.2 s in release), so dragging a border
             // over an SVG stutters; keep the raster and only scale it down if that matters.
             Some(Kind::Svg) => (
@@ -1261,8 +1301,10 @@ impl Doc {
         if self.preview.as_ref().is_none_or(|p| p.key != key) {
             let picture = |shown| Drawn::Picture(Box::new(shown));
             let drawn = match (self.kind, &self.path) {
-                (Some(Kind::Markdown), _) => {
-                    Drawn::Lines(markdown::render(&self.buf.text(), page.width))
+                (Some(Kind::Markdown), path) => {
+                    let (lines, images) = markdown::render(&self.buf.text(), page.width);
+                    let dir = path.as_deref().and_then(Path::parent);
+                    figures(lines, images, dir.unwrap_or(Path::new("")), page.width)
                 }
                 (Some(Kind::Image), Some(path)) => {
                     media::load(path, MAX_FILE_BYTES).map_or_else(Drawn::Failed, picture)
@@ -1277,11 +1319,22 @@ impl Doc {
             return;
         };
         match &mut preview.drawn {
-            Drawn::Lines(lines) => {
+            Drawn::Lines(lines, figures) => {
                 let height = area.height as usize;
-                preview.top = preview.top.min(lines.len().saturating_sub(height));
-                let end = (preview.top + height).min(lines.len());
-                frame.render_widget(Paragraph::new(lines[preview.top..end].to_vec()), page);
+                let top = preview.top.min(lines.len().saturating_sub(height));
+                preview.top = top;
+                let end = (top + height).min(lines.len());
+                frame.render_widget(Paragraph::new(lines[top..end].to_vec()), page);
+                for figure in figures {
+                    let first = figure.line.max(top);
+                    let last = (figure.line + usize::from(figure.size.height)).min(end);
+                    if first < last {
+                        let y = page.y + (first - top) as u16;
+                        let width = figure.size.width.min(page.width);
+                        let at = Rect::new(page.x, y, width, (last - first) as u16);
+                        media::draw_rows(frame, at, &mut figure.shown, figure.line < top);
+                    }
+                }
             }
             Drawn::Picture(shown) => media::draw(frame, area, shown),
             Drawn::Failed(err) => {
