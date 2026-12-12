@@ -423,7 +423,9 @@ fn f1_lists_every_command_and_runs_the_one_picked() {
     let Some(Modal::Pick { items, .. }) = &app.modal else {
         panic!("expected the commands")
     };
-    assert_eq!(items.len(), commands::COMMANDS.len());
+    let offered = commands::COMMANDS.iter().filter(|c| app.offers(c)).count();
+    assert_eq!(items.len(), offered, "all but the window's own");
+    assert!(offered < commands::COMMANDS.len());
     assert!(
         items
             .iter()
@@ -869,7 +871,10 @@ fn the_footer_shows_the_project_and_the_theme_popover_tries_colors_out() {
     assert!(app.themed);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     assert!(app.modal.is_none());
-    assert!(app.to_terminal.ends_with(theme::RESET));
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::sequence(theme::OWN).unwrap())
+    );
     assert!(!app.themed);
     assert!(app.servers.config["theme"].is_null(), "nothing was saved");
 
@@ -891,7 +896,10 @@ fn the_footer_shows_the_project_and_the_theme_popover_tries_colors_out() {
 
     app.apply_setting(&format!("{THEME}{}", theme::OWN));
     assert!(!app.themed);
-    assert!(app.to_terminal.ends_with(theme::RESET));
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::sequence(theme::OWN).unwrap())
+    );
     drop(app);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -3077,4 +3085,66 @@ fn run_a_task_types_it_into_a_new_terminal_tab() {
     });
     drop(app);
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_kalipso_window_hears_where_alt_arrows_leave_and_what_to_open() {
+    assert_eq!(edge([3, 2, 1], Focus::Files, 0), "first");
+    assert_eq!(edge([3, 2, 1], Focus::Files, 2), "");
+    assert_eq!(edge([3, 2, 1], Focus::Editor, 1), "");
+    assert_eq!(edge([3, 2, 2], Focus::Claude, 0), "");
+    assert_eq!(edge([3, 2, 2], Focus::Claude, 1), "last");
+    assert_eq!(
+        edge([3, 0, 0], Focus::Claude, 0),
+        "last",
+        "an empty pane is one stop"
+    );
+
+    let mut app = test_app();
+    let split = commands::named("Split: a terminal on the left").unwrap();
+    app.in_window = false;
+    app.command_menu();
+    let Some(Modal::Pick { items, .. }) = &app.modal else {
+        panic!("expected F1's list")
+    };
+    assert!(
+        !items.contains(&split.item()),
+        "other terminals can't split"
+    );
+    app.modal = None;
+    app.run_command(split);
+    assert_eq!(app.message.as_deref(), Some("Only in the Kalipso window"));
+    app.handle(Event::Tick);
+    assert!(!app.to_terminal.contains("KALIPSO_EDGE"));
+
+    app.in_window = true;
+    app.to_terminal.clear();
+    app.run_command(split);
+    app.run_command(split);
+    let asks = [
+        theme::user_var("KALIPSO_DO", "split Left 1"),
+        theme::user_var("KALIPSO_DO", "split Left 2"),
+    ];
+    assert_eq!(
+        app.to_terminal,
+        asks.concat(),
+        "each ask differs from the last"
+    );
+
+    app.to_terminal.clear();
+    press(&mut app, KeyCode::End, KeyModifiers::ALT);
+    assert_eq!(app.focus, Focus::Claude);
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_EDGE", "last"));
+    app.to_terminal.clear();
+    app.handle(Event::Tick);
+    assert!(
+        !app.to_terminal.contains("KALIPSO_EDGE"),
+        "only when it changes"
+    );
+    press(&mut app, KeyCode::Home, KeyModifiers::ALT);
+    assert_eq!((app.focus, app.left), (Focus::Files, 0));
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::user_var("KALIPSO_EDGE", "first"))
+    );
 }

@@ -223,6 +223,16 @@ fn typed_folder(text: &str, base: &Path) -> PathBuf {
     project_in(text).unwrap_or_else(|| base.join(text))
 }
 
+/// Whether tab `at` of pane `from` is the first stop of [`walk`], or the last: where Alt+← or
+/// Alt+→ may leave Kalipso for a pane of the window beside it.
+pub fn edge(tabs: [usize; 3], from: Focus, at: usize) -> &'static str {
+    match from {
+        Focus::Files if at == 0 => "first",
+        Focus::Claude if at + 1 >= tabs[2] => "last",
+        _ => "",
+    }
+}
+
 /// Where Alt+←/→ lands: `delta` tabs on from tab `at` of pane `from`, through the panes' tabs
 /// in a row, Files' then the editor's then the terminal's, and round. `tabs` counts each pane's;
 /// a pane with none is one stop, so the walk still reaches it.
@@ -541,6 +551,10 @@ pub struct App {
     /// change it.
     opacity: u8,
     in_window: bool,
+    /// What the Kalipso window was last told of where Alt+←/→ would leave Kalipso, and how many
+    /// times it was asked to do something, to tell each ask from the last.
+    edge_sent: Option<&'static str>,
+    window_asks: u32,
     asked_ghost: Option<(u64, editor::Ghost)>,
 }
 
@@ -630,6 +644,8 @@ impl App {
             ai_complete: false,
             opacity: DEFAULT_OPACITY,
             in_window: std::env::var_os("KALIPSO_APP").is_some(),
+            edge_sent: None,
+            window_asks: 0,
             asked_ghost: None,
         }
         .with_saved_settings()
@@ -734,7 +750,7 @@ impl App {
         });
         let commands_where = |wanted: &dyn Fn(&Command) -> bool| -> Vec<String> {
             (commands::COMMANDS.iter())
-                .filter(|command| wanted(command))
+                .filter(|command| self.offers(command) && wanted(command))
                 .map(Command::item)
                 .collect()
         };
@@ -743,6 +759,10 @@ impl App {
                 let command = |name| commands::named(name).map(Command::item);
                 let mut items = vec![SHELL.to_owned()];
                 items.extend(command("Open another folder: the welcome"));
+                if self.in_window {
+                    items.extend(command("New project tab: the welcome"));
+                    items.extend(command("New window: the welcome"));
+                }
                 items.extend(
                     [NEW_PROJECT, CLONE, RUN_TASK, REVEAL_ROOT, COPY_ROOT].map(str::to_owned),
                 );
@@ -796,6 +816,10 @@ impl App {
                 items.push(SHOW_TERMINAL.to_owned());
                 items.extend(LAYOUTS.map(|(name, ..)| name.to_owned()));
                 if self.in_window {
+                    let splits = ["above", "below", "on the left", "on the right"];
+                    items.extend(splits.into_iter().filter_map(|side| {
+                        commands::named(&format!("Split: a terminal {side}")).map(Command::item)
+                    }));
                     items.extend(OPACITIES.map(|percent| match percent {
                         DEFAULT_OPACITY => format!("{OPACITY}{percent}% (default)"),
                         _ => format!("{OPACITY}{percent}%"),
@@ -1306,9 +1330,9 @@ impl App {
     }
 
     fn command_menu(&mut self) {
-        let items = commands::COMMANDS
-            .iter()
-            .map(|command| command.item())
+        let items = (commands::COMMANDS.iter())
+            .filter(|command| self.offers(command))
+            .map(Command::item)
             .collect();
         let title = "Every command: type to filter, Enter runs it";
         self.modal = Some(Modal::pick(title, items, Then::Command));
@@ -1331,6 +1355,7 @@ impl App {
                 }
             }
             Action::Popover(kind) => self.open_popover(kind),
+            Action::Window(what) => self.ask_window(what),
         }
     }
 
@@ -3067,6 +3092,12 @@ impl App {
         if self.modal.is_none() {
             self.anchor = None;
         }
+        let (tabs, at) = self.stop();
+        let edge = edge(tabs, self.focus, at);
+        if self.in_window && self.edge_sent != Some(edge) {
+            self.edge_sent = Some(edge);
+            self.to_terminal += &theme::user_var("KALIPSO_EDGE", edge);
+        }
     }
 
     /// Handles a key. A popup it opens goes by the button that runs the same key.
@@ -3214,6 +3245,8 @@ impl App {
             KeyCode::Char('t') => self.new_tab(),
             KeyCode::Char('w') => self.close_tab(),
             KeyCode::Char('o') => self.leave(Then::Switch(None)),
+            KeyCode::Home => self.walk_end(true),
+            KeyCode::End => self.walk_end(false),
             KeyCode::Char('k') if self.focus == Focus::Editor => self.mention_in_claude(),
             KeyCode::Char('k') if self.focus == Focus::Files && self.left == 0 => {
                 self.mention_files()
@@ -3274,6 +3307,14 @@ impl App {
 
     /// Alt+←/→: the previous or next tab, on into the next pane past the last. See [`walk`].
     fn walk_tabs(&mut self, delta: isize) {
+        let (tabs, at) = self.stop();
+        let (pane, tab) = walk(tabs, self.focus, at, delta);
+        self.set_focus(pane);
+        self.show_tab(tab);
+    }
+
+    /// Each pane's count of tabs, and which the focused pane shows: where Alt+←/→ walks from.
+    fn stop(&self) -> ([usize; 3], usize) {
         let tabs = [
             LEFT_TABS.len(),
             self.editor.docs.len(),
@@ -3284,9 +3325,35 @@ impl App {
             Focus::Editor => self.editor.active,
             Focus::Claude => self.claude.active,
         };
-        let (pane, tab) = walk(tabs, self.focus, at, delta);
+        (tabs, at)
+    }
+
+    /// Alt+Home and Alt+End: Alt+←/→'s first stop or its last, where the Kalipso window lands
+    /// when Alt+→ or Alt+← comes in from a pane beside Kalipso.
+    fn walk_end(&mut self, first: bool) {
+        let (pane, tab) = match first {
+            true => (Focus::Files, 0),
+            false => (Focus::Claude, self.claude.tabs.len().saturating_sub(1)),
+        };
         self.set_focus(pane);
         self.show_tab(tab);
+    }
+
+    /// Asks the Kalipso window to do `what`, through its `kalipso.lua`.
+    fn ask_window(&mut self, what: &str) {
+        if !self.in_window {
+            self.message = Some("Only in the Kalipso window".into());
+            return;
+        }
+        // Counted, so asking the same again is still a change the window hears.
+        self.window_asks += 1;
+        let value = format!("{what} {}", self.window_asks);
+        self.to_terminal += &theme::user_var("KALIPSO_DO", &value);
+    }
+
+    /// Whether to offer `command`: those the Kalipso window runs only in it.
+    fn offers(&self, command: &Command) -> bool {
+        self.in_window || !matches!(command.action, Action::Window(_))
     }
 
     /// Shows the focused pane's tab `index`, if it has one.
@@ -4374,7 +4441,7 @@ impl App {
             let command = commands::named(name).expect("a footer button's command");
             let kind = match command.action {
                 Action::Popover(kind) => Some(kind),
-                Action::Keys(_) => None,
+                Action::Keys(_) | Action::Window(_) => None,
             };
             let mark = if kind.is_some() { " ▴ " } else { " " };
             let width = (label.width() + 1 + mark.width()) as u16;

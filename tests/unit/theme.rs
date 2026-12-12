@@ -6,13 +6,18 @@ use super::*;
 #[test]
 fn themes_become_terminal_colors_and_accents_switch() {
     let netrunner = sequence("Netrunner").unwrap();
+    // Netrunner is the window's 7th, base64 "Nw==".
+    let netrunner = netrunner
+        .strip_prefix("\x1b]1337;SetUserVar=KALIPSO_THEME=Nw==\x07")
+        .unwrap();
     assert!(netrunner.starts_with("\x1b]4;0;rgb:1b/1d/27\x07"));
     assert!(netrunner.contains("\x1b]4;15;rgb:ff/ff/ff\x07"));
     assert!(
         netrunner
             .ends_with("\x1b]10;rgb:00/ff/cc\x07\x1b]11;rgb:00/1a/22\x07\x1b]12;rgb:ff/00/55\x07")
     );
-    assert_eq!(sequence(OWN).as_deref(), Some(RESET));
+    let own = format!("{RESET}\x1b]1337;SetUserVar=KALIPSO_THEME=MA==\x07");
+    assert_eq!(sequence(OWN), Some(own), "0 gives the window its own");
     assert!(sequence("Nope").is_none());
 
     assert!(!set_accent("Purple"));

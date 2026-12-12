@@ -20,6 +20,8 @@ pub enum Action {
     Keys(&'static [(KeyCode, KeyModifiers)]),
     /// A footer button's popover, which has no key.
     Popover(Popover),
+    /// Asks the Kalipso window to do it, through its `kalipso.lua`: the keys are the window's.
+    Window(&'static str),
 }
 
 /// The footer's popovers: a button's commands and settings, in a list above it.
@@ -83,6 +85,15 @@ const fn popover(name: &'static str, kind: Popover) -> Command {
         keys: "",
         place: Place::Here,
         action: Action::Popover(kind),
+    }
+}
+
+const fn window(name: &'static str, keys: &'static str, what: &'static str) -> Command {
+    Command {
+        name,
+        keys,
+        place: Place::Here,
+        action: Action::Window(what),
     }
 }
 
@@ -168,6 +179,30 @@ pub const COMMANDS: &[Command] = &[
         "Alt+O",
         Here,
         &[(Char('o'), ALT)],
+    ),
+    window("New project tab: the welcome", "Ctrl+Shift+T", "tab"),
+    window("New window: the welcome", "", "window"),
+    window("Next project tab", "Ctrl+Tab", "next"),
+    window("Previous project tab", "Ctrl+Shift+Tab", "previous"),
+    window("Split: a terminal above", "Alt+Shift+↑", "split Up"),
+    window("Split: a terminal below", "Alt+Shift+↓", "split Down"),
+    window("Split: a terminal on the left", "Alt+Shift+←", "split Left"),
+    window(
+        "Split: a terminal on the right",
+        "Alt+Shift+→",
+        "split Right",
+    ),
+    keys(
+        "First tab, in the Files pane",
+        "Alt+Home",
+        Here,
+        &[(KeyCode::Home, ALT)],
+    ),
+    keys(
+        "Last tab, in the Terminal pane",
+        "Alt+End",
+        Here,
+        &[(KeyCode::End, ALT)],
     ),
     keys("Quit", "Ctrl+Q", Here, &[(Char('q'), CTRL)]),
     keys(

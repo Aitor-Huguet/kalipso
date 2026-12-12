@@ -83,13 +83,15 @@ fn rgb(hex: &str) -> String {
     format!("rgb:{}/{}/{}", &hex[0..2], &hex[2..4], &hex[4..6])
 }
 
-/// What to write to the terminal for theme `name`, or `None` if there's no such theme.
+/// What to write to the terminal for theme `name`, or `None` if there's no such theme. The
+/// Kalipso window also gets its number, 0 for none, to give its other panes the same colors.
 pub fn sequence(name: &str) -> Option<String> {
     if name == OWN {
-        return Some(RESET.to_owned());
+        return Some(format!("{RESET}{}", user_var("KALIPSO_THEME", "0")));
     }
-    let (_, background, foreground, cursor) = THEMES.iter().find(|theme| theme.0 == name)?;
-    let mut out = String::new();
+    let number = THEMES.iter().position(|theme| theme.0 == name)? + 1;
+    let (_, background, foreground, cursor) = THEMES[number - 1];
+    let mut out = user_var("KALIPSO_THEME", &number.to_string());
     for (index, color) in PALETTE.iter().enumerate() {
         out += &format!("\x1b]4;{index};{}\x07", rgb(color));
     }
@@ -105,11 +107,16 @@ pub fn saved_opacity(config: &Value) -> Option<u8> {
     (config["opacity"].as_u64()).map(|percent| percent.clamp(10, 100) as u8)
 }
 
-/// Asks the Kalipso window for `percent` opacity, through a user variable its `kalipso.lua`
-/// watches. Other terminals ignore it.
+/// Asks the Kalipso window for `percent` opacity.
 pub fn opacity(percent: u8) -> String {
-    let value = crate::ide::base64(percent.to_string().as_bytes());
-    format!("\x1b]1337;SetUserVar=KALIPSO_OPACITY={value}\x07")
+    user_var("KALIPSO_OPACITY", &percent.to_string())
+}
+
+/// Sets user variable `name` to `value`, which the Kalipso window's `kalipso.lua` watches to
+/// do what kalipso-cli asks of it. Other terminals ignore it.
+pub fn user_var(name: &str, value: &str) -> String {
+    let value = crate::ide::base64(value.as_bytes());
+    format!("\x1b]1337;SetUserVar={name}={value}\x07")
 }
 
 #[cfg(test)]
