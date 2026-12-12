@@ -25,6 +25,8 @@ pub enum Action {
 /// The footer's popovers: a button's commands and settings, in a list above it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Popover {
+    /// Switching, opening, making and cloning projects, and the project's tasks.
+    Project,
     Keys,
     Claude,
     /// Every coding agent's skills.
@@ -89,6 +91,10 @@ use Place::{Here, Left, Pane};
 
 pub const COMMANDS: &[Command] = &[
     keys("Show every command", "F1", Here, &[(F(1), NONE)]),
+    popover(
+        "Project: switch, open, new, clone, run a task",
+        Popover::Project,
+    ),
     popover("Show the keys for the focused pane", Popover::Keys),
     popover("Claude pane: new tabs, model and effort", Popover::Claude),
     popover(
@@ -454,7 +460,8 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 /// The footer's buttons, each with the command it runs. Those that open a popover get a ▴.
-pub const FOOTER: [(&str, &str); 9] = [
+pub const FOOTER: [(&str, &str); 10] = [
+    ("Project", "Project: switch, open, new, clone, run a task"),
     ("Keys", "Show the keys for the focused pane"),
     ("Find", "Find a file by name"),
     ("Search", "Search the project's text"),

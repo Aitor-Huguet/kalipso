@@ -17,6 +17,7 @@ mod search;
 mod session;
 mod skills;
 mod stats;
+mod tasks;
 mod term;
 mod theme;
 mod ui;
@@ -128,7 +129,7 @@ fn main() -> ExitCode {
     });
     let result = result.and_then(|next| match next {
         Some((root, (Some(resume), _))) => update::reopen(&root, resume),
-        Some((_, (None, true))) => Err(welcome::reexec()),
+        Some((_, (None, Some(folder)))) => Err(welcome::reexec(folder.as_deref())),
         _ => Ok(()),
     });
     match result {
@@ -155,13 +156,13 @@ fn release_terminal() -> io::Result<()> {
 }
 
 /// Runs until the user quits, with Claude continuing its last conversation if `resume`. Returns
-/// `App::reopen` and `App::welcome`, to open an update or the welcome once the terminal is
-/// released.
+/// `App::reopen` and `App::switch`, to open an update, another folder or the welcome once the
+/// terminal is released.
 fn run(
     terminal: &mut ratatui::DefaultTerminal,
     root: PathBuf,
     resume: bool,
-) -> io::Result<(Option<bool>, bool)> {
+) -> io::Result<(Option<bool>, Option<Option<PathBuf>>)> {
     let (tx, rx) = mpsc::sync_channel(CHANNEL_SIZE);
 
     let input_tx = tx.clone();
@@ -226,5 +227,5 @@ fn run(
             next_frame = Instant::now() + FRAME;
         }
     }
-    Ok((app.reopen, app.welcome))
+    Ok((app.reopen, app.switch))
 }

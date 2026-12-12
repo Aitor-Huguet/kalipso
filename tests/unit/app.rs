@@ -2908,3 +2908,173 @@ fn suggestions_are_asked_for_only_when_turned_on_and_shown_where_asked() {
     assert_eq!(app.editor.docs[0].buf.text(), "fn main() {}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// An app in `dir/proj`, so new projects and clones go in `dir`, with its events.
+fn project_app(name: &str) -> (App, PathBuf, mpsc::Receiver<Event>) {
+    let dir = std::env::temp_dir().join(format!("kalipso-project-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("proj")).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    let (tx, rx) = mpsc::sync_channel(64);
+    (App::new(dir.join("proj"), tx), dir, rx)
+}
+
+/// Opens the Project popover and chooses its row that starts with `row`.
+fn project_choose(app: &mut App, row: &str) {
+    app.run_command(commands::popover_command(Popover::Project));
+    let Some(Modal::Pick {
+        items, selected, ..
+    }) = &mut app.modal
+    else {
+        panic!("expected the Project popover")
+    };
+    *selected = (items.iter().position(|item| item.starts_with(row)))
+        .unwrap_or_else(|| panic!("no {row} in {items:?}"));
+    press(app, KeyCode::Enter, KeyModifiers::NONE);
+}
+
+#[test]
+fn the_project_popover_switches_to_a_recent_project_or_where_its_shell_went() {
+    let (mut app, dir, rx) = project_app("switch");
+    let other = dir.join("zebra");
+    fs::create_dir_all(other.join("sub")).unwrap();
+    let sessions = app.servers.config_path.with_file_name("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    for root in [&app.root, &other] {
+        let name = format!("{}.json", claude::folder_name(root));
+        let saved = json!({"root": root.to_string_lossy()}).to_string();
+        fs::write(sessions.join(name), saved).unwrap();
+    }
+    app.run_command(commands::popover_command(Popover::Project));
+    let Some(Modal::Pick { items, .. }) = &app.modal else {
+        panic!("expected the Project popover")
+    };
+    let other_row = other.display().to_string();
+    assert!(items.contains(&other_row), "{items:?}");
+    assert_eq!(app.is_set(&app.root.display().to_string()), Some(true));
+    assert_eq!(app.is_set(&other_row), Some(false));
+    type_text(&mut app, "zebra");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(
+        app.switch,
+        Some(Some(other.clone())),
+        "nothing open, so no question"
+    );
+
+    app.switch = None;
+    app.should_quit = false;
+    project_choose(&mut app, SHELL);
+    assert!(matches!(app.modal, Some(Modal::Shell { .. })));
+    type_text(&mut app, &format!("cd {}/sub\r", other.display()));
+    let sub = other.join("sub");
+    pump(
+        &mut app,
+        &rx,
+        |app| matches!(&app.modal, Some(Modal::Shell { cwd, .. }) if *cwd == sub),
+    );
+    assert!(screen_text(&mut app).contains(&format!("Open {} ^O", sub.display())));
+    press(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    let Some(Modal::Confirm { title, .. }) = &app.modal else {
+        panic!("drawing opened a terminal tab, so it asks")
+    };
+    assert!(
+        title.ends_with(&format!("Open {}?", sub.display())),
+        "{title}"
+    );
+    press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
+    assert_eq!(app.switch, Some(Some(sub)));
+
+    project_choose(&mut app, SHELL);
+    type_text(&mut app, "exit\r");
+    pump(&mut app, &rx, |app| app.modal.is_none());
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn new_projects_and_clones_go_next_to_this_one_and_open() {
+    let (mut app, dir, rx) = project_app("new");
+    project_choose(&mut app, NEW_PROJECT);
+    let Some(Modal::Input { input, .. }) = &app.modal else {
+        panic!("expected the folder's prompt")
+    };
+    assert_eq!(
+        input.text(),
+        format!("{}/", dir.display()),
+        "typed in for you"
+    );
+    type_text(&mut app, "fresh");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(dir.join("fresh/.git").is_dir(), "{:?}", app.message);
+    assert_eq!(app.switch, Some(Some(dir.join("fresh"))));
+
+    app.switch = None;
+    app.should_quit = false;
+    project_choose(&mut app, NEW_PROJECT);
+    type_text(&mut app, "proj");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    fs::write(dir.join("proj/a.txt"), "").unwrap();
+    project_choose(&mut app, NEW_PROJECT);
+    type_text(&mut app, "proj");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(
+        app.message
+            .as_ref()
+            .is_some_and(|m| m.contains("isn't empty"))
+    );
+    assert_eq!(app.switch, None);
+
+    let remote = dir.join("remote/lib.git");
+    let out = std::process::Command::new("git")
+        .args(["init", "-q", "--bare"])
+        .arg(&remote)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    project_choose(&mut app, CLONE);
+    type_text(&mut app, &remote.display().to_string());
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(matches!(app.modal, Some(Modal::Wait(_))));
+    pump(&mut app, &rx, |app| app.switch.is_some());
+    assert_eq!(app.switch, Some(Some(dir.join("lib"))));
+    assert!(dir.join("lib/.git").is_dir());
+
+    app.switch = None;
+    app.should_quit = false;
+    project_choose(&mut app, CLONE);
+    type_text(&mut app, &remote.display().to_string());
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(
+        app.message
+            .as_ref()
+            .is_some_and(|m| m.contains("already there"))
+    );
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn run_a_task_types_it_into_a_new_terminal_tab() {
+    use crate::term::Tab;
+    let (mut app, dir, rx) = project_app("task");
+    project_choose(&mut app, RUN_TASK);
+    assert!(
+        app.message
+            .as_ref()
+            .is_some_and(|m| m.starts_with("No tasks"))
+    );
+    fs::write(dir.join("proj/Makefile"), "hello:\n\techo hi\n").unwrap();
+    project_choose(&mut app, RUN_TASK);
+    let Some(Modal::Pick { items, .. }) = &app.modal else {
+        panic!("expected the tasks")
+    };
+    assert_eq!(items, &["make hello"]);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!((app.focus, app.claude.tabs.len()), (Focus::Claude, 1));
+    pump(&mut app, &rx, |app| match &app.claude.tabs[0] {
+        Tab::Run(term) => term.contents().contains("make hello"),
+        Tab::Menu { .. } => false,
+    });
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
+}

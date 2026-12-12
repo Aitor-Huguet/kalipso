@@ -131,9 +131,31 @@ impl Drop for Term {
 }
 
 impl Term {
-    #[cfg(test)]
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    /// The folder the program in the foreground works in: a shell's after its last `cd`.
+    pub fn cwd(&self) -> Option<PathBuf> {
+        let pid = (self.master.process_group_leader())
+            .or_else(|| self.child.process_id().map(|pid| pid as i32))?;
+        if let Ok(dir) = std::fs::read_link(format!("/proc/{pid}/cwd")) {
+            return Some(dir);
+        }
+        // macOS has no /proc.
+        let out = Command::new("lsof")
+            .args(["-a", "-d", "cwd", "-Fn", "-p", &pid.to_string()])
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        let text = String::from_utf8(out.stdout).ok()?;
+        let dir = text.lines().find_map(|line| line.strip_prefix('n'))?;
+        Some(PathBuf::from(dir))
+    }
+
+    /// Types `text` into the program as if from the keyboard, unlike `paste`.
+    pub fn type_text(&mut self, text: &str) {
+        self.send(text.as_bytes().to_vec());
     }
 
     #[cfg(test)]
@@ -610,6 +632,13 @@ impl Terminals {
 
     /// Opens a terminal tab whose shell starts in `dir`.
     pub fn new_shell_in(&mut self, dir: &Path) -> Result<(), String> {
+        let term = self.shell_in(dir)?;
+        self.push(term);
+        Ok(())
+    }
+
+    /// A shell that starts in `dir`, for a tab or the Project popover.
+    pub fn shell_in(&self, dir: &Path) -> Result<Term, String> {
         let claude = (self.model.as_str(), self.effort.as_str());
         let command = program(
             Kind::Shell,
@@ -620,15 +649,13 @@ impl Terminals {
             false,
             None,
         );
-        let term = spawn(
+        spawn(
             command,
             Kind::Shell,
             self.next_number,
             self.last_size,
             self.tx.clone(),
-        )?;
-        self.push(term);
-        Ok(())
+        )
     }
 
     fn push(&mut self, term: Term) {
@@ -856,6 +883,13 @@ impl Terminals {
         }
     }
 
+    /// Types `text` into the open tab, as from the keyboard, so a `\r` in it runs a command.
+    pub fn type_text(&mut self, text: &str) {
+        if let Some(Tab::Run(term)) = self.tabs.get_mut(self.active) {
+            term.type_text(text);
+        }
+    }
+
     pub fn on_mouse(&mut self, mouse: MouseEvent) -> Result<(), String> {
         if let MouseEventKind::Down(MouseButton::Left) = mouse.kind {
             if let Some(index) = self.hits.at(mouse.column, mouse.row) {
@@ -934,7 +968,7 @@ impl Terminals {
 }
 
 /// The menu's chosen row and the Install button.
-fn button_style() -> Style {
+pub fn button_style() -> Style {
     (Style::new().bg(crate::theme::accent()).fg(Color::Black)).add_modifier(Modifier::BOLD)
 }
 
