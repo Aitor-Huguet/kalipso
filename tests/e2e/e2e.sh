@@ -80,12 +80,29 @@ clipboard_is() {
     done
     fail "$name (clipboard: $("${T[@]}" show-buffer 2>/dev/null))"
 }
-# The footer starts with the focused pane's title.
+# The focused pane's title is the bold one. tmux sends only the attributes that change, so
+# this follows them through the whole capture.
 focus() {
     local name=$1 title=$2 i
     for i in $(seq 50); do
-        # The focused pane is named at the start of the footer.
-        screen | tail -1 | grep -qF -- "$title" && { pass "$name"; return; }
+        "${T[@]}" capture-pane -ep -t kalipso | python3 -c 'import re, sys
+bold = False  # Carried over from line to line, as tmux does.
+for line in sys.stdin:
+    for m in re.finditer(r"\x1b\[([0-9;]*)m|[^\x1b]+", line):
+        if m.group(1) is None:
+            if bold and sys.argv[1] in m.group(0):
+                sys.exit(0)
+            continue
+        codes = m.group(1).split(";")
+        while codes:
+            code = codes.pop(0)
+            if code in ("38", "48", "58"):
+                del codes[: 2 if codes[:1] == ["5"] else 4]  # A color, not an attribute.
+            elif code in ("", "0", "22"):
+                bold = False
+            elif code == "1":
+                bold = True
+sys.exit(1)' "$title" && { pass "$name"; return; }
         sleep 0.1
     done
     fail "$name (expected focus: $title)"

@@ -164,6 +164,9 @@ function commands(): Item[] {
     ...pages,
     ...themeRows.map((r) => cmd(`Theme: ${r.dataset.theme}`, () => paint({ ...names, theme: r.dataset.theme! }, true))),
     ...accentRows.map((r) => cmd(`Accent: ${r.textContent!.replace('✓', '')}`, () => paint({ ...names, accent: r.dataset.accent! }, true))),
+    ...[['changelog/', 'Changelog'], ['docs/faq/', 'FAQ'], ['compare/', 'Compare'], ['license/', 'License'], ['privacy/', 'Privacy'], ['security/', 'Security']].map(([url, title]) =>
+      cmd(`Go to ${title}`, () => go(url)),
+    ),
     cmd('Copy the install command', () => $<HTMLButtonElement>('.installer .cmd:not([hidden]) .copy')?.click() ?? go('install/')),
     cmd('Open Kalipso on GitHub', () => (location.href = `https://github.com/${REPO}`)),
   ];
@@ -245,15 +248,17 @@ for (const box of $$('.code')) {
 const platform = (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform || navigator.userAgent;
 const OS = /win/i.test(platform) ? 'windows' : /mac|iphone|ipad/i.test(platform) ? 'macos' : 'linux';
 const OS_NAME: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows' };
+const guess = $('#os-guess');
 function pickOs(os: string) {
   for (const el of $$('.installer [data-os]')) {
     if (el instanceof HTMLButtonElement) el.setAttribute('aria-selected', String(el.dataset.os === os));
     else el.hidden = el.dataset.os !== os;
   }
+  // Only while it's true: a visitor on Linux who picked CLI only isn't looking at Linux's line.
+  if (guess)
+    guess.textContent = `${os === OS ? `Looks like you’re on ${OS_NAME[OS]}. ` : ''}One line, then Kalipso keeps itself up to date.`;
 }
 pickOs(store.get('os', OS));
-const guess = $('#os-guess');
-if (guess) guess.textContent = `Looks like you’re on ${OS_NAME[OS]}. One line, then Kalipso keeps itself up to date.`;
 
 // ---- GitHub: the latest release and the repository's numbers ----
 
@@ -308,6 +313,50 @@ if (assets)
     .catch(() => {
       assets.innerHTML = `<p class="muted">GitHub didn’t answer. <a href="https://github.com/${REPO}/releases/latest">The latest release is here ↗</a></p>`;
     });
+
+// ---- The changelog ----
+
+type Notes = Release & { body: string };
+const releases = $('#releases');
+/** A line of GitHub's generated notes: "* feat(scope): text by @someone in https://…/pull/12". */
+const NOTE = /^[*-] (\w+)(?:\(([^)]*)\))?!?: (.+?)(?: by @[\w-]+)?(?: in https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+))?$/;
+if (releases)
+  github<Notes[]>('/releases?per_page=30')
+    .then((list) => {
+      releases.innerHTML = list
+        .map((rel) => {
+          const items = (rel.body ?? '')
+            .split('\n')
+            .map((line) => line.trim().match(NOTE))
+            .filter((m): m is RegExpMatchArray => !!m && !(m[1] === 'chore' && m[2] === 'release'))
+            .map(([, type, scope, text, pr]) =>
+              `<li><b class="t t-${esc(type)}">${esc(type)}</b>${scope ? `<i>${esc(scope)}</i>` : ''}<span>${esc(text).replace(/`([^`]+)`/g, '<code>$1</code>')}</span>` +
+              (pr ? ` <a href="https://github.com/${REPO}/pull/${pr}">#${pr}</a>` : '') + '</li>',
+            )
+            .join('');
+          const date = new Date(rel.published_at).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
+          return `<li class="rel"><header><a class="tag" href="${esc(rel.html_url)}">${esc(rel.tag_name)}</a><time datetime="${esc(rel.published_at)}">${date} · ${ago(rel.published_at)}</time></header>` +
+            (items ? `<ul>${items}</ul>` : `<p class="muted"><a href="${esc(rel.html_url)}">Release notes ↗</a></p>`) + '</li>';
+        })
+        .join('');
+    })
+    .catch(() => {
+      releases.innerHTML = `<li class="muted">GitHub didn’t answer. <a href="https://github.com/${REPO}/releases">Every release is on GitHub ↗</a></li>`;
+    });
+
+// ---- Cards that rise into view, and start their icons' motion ----
+
+const rise = new IntersectionObserver(
+  (seen) => {
+    for (const e of seen)
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        rise.unobserve(e.target);
+      }
+  },
+  { rootMargin: '0px 0px -6% 0px' },
+);
+for (const el of $$('[data-reveal]')) rise.observe(el);
 
 // ---- Docs: the three panes ----
 

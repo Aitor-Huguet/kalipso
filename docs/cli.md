@@ -36,7 +36,7 @@ A click also focuses a pane, and dragging the border between two panes resizes t
 remembers the sizes.
 
 The project's name sits in the middle of the editor's top border. Below the panes is a one-row
-footer. It starts with the focused pane's name, then buttons: **Find** and **Search** run their
+footer of buttons: **Find** and **Search** run their
 command, and those with a ▴ open a popover above them
 with that button's commands and settings. Arrows, Enter or a click pick a row, and Esc or a click
 outside closes it. A setting stays open so you can try another; a ✓ marks the current one.
