@@ -59,4 +59,4 @@ New releases ask before they install, once you've paused with nothing unsaved, t
 folder with Claude's conversation intact. The version button at the right end of the footer turns
 the hourly check off. See [Updates](../installation.md#updates).
 
-That's the tour. **F1** lists every command, with its keys, whenever you forget one.
+Next: [Ask in the editor](05-ask-in-the-editor.md).

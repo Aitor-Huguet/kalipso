@@ -10,6 +10,8 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { type Facts, type Page, GITHUB, esc, home, ide, install, layout } from './src/html.ts';
+import { type Icon, icon, sea } from './src/icons.ts';
+import { changelog, compare, license, privacy, security } from './src/pages.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
@@ -18,9 +20,20 @@ const OUT = join(HERE, 'dist');
 const read = (path: string) => readFileSync(join(REPO, path), 'utf8');
 
 /** Docs in the order the Files pane lists them; other docs/*.md follow alphabetically. */
-const DOC_ORDER = ['index', 'installation', 'desktop', 'cli', 'language-servers', 'troubleshooting', 'development'];
+const DOC_ORDER = ['index', 'installation', 'desktop', 'cli', 'language-servers', 'troubleshooting', 'faq', 'development'];
+/** Each tutorial's icon on the tutorials page, by its URL's name. */
+const TUTORIAL_ICONS: Record<string, Icon> = {
+  'first-session': 'terminal',
+  'git-flow': 'git',
+  agents: 'users',
+  'make-it-yours': 'palette',
+  'ask-in-the-editor': 'chat',
+  'find-and-read': 'search',
+};
 /** Where the site is served from: GitHub Pages' /kalipso/ by default, / on kalipso.sh. Only 404.html needs it. */
 const BASE = process.env.SITE_BASE ?? '/kalipso/';
+/** Where pages say they live, for search engines and link previews: only kalipso.sh's build knows. */
+const SITE = BASE === '/' ? 'https://kalipso.sh/' : '';
 const TAGLINE =
   'Multi-agent open-source IDE for the terminal: Claude Code, Codex, Antigravity CLI, OpenCode, Copilot CLI and seven more coding agents side by side, each session with its own model and skills.';
 
@@ -230,7 +243,7 @@ function pages(): Page[] {
   for (const p of all) if (p.src) render(p, p.html);
   index.html = `<h1 id="tutorials">Tutorials</h1>
 <p>Short, hands-on walks through kalipso-cli. Each one is a list of real keys to press, so keep a project open beside it.</p>
-<ol class="cards">${tutorials.map((t, i) => `<li><a href="../${t.url}"><b>${String(i + 1).padStart(2, '0')}</b><span><strong>${esc(t.title)}</strong>${esc(t.summary)}</span></a></li>`).join('')}</ol>`;
+<ol class="cards">${tutorials.map((t, i) => `<li><a href="../${t.url}"><b>${String(i + 1).padStart(2, '0')}</b><span><strong>${icon(TUTORIAL_ICONS[t.url.split('/')[1]] ?? 'book')}${esc(t.title)}</strong>${esc(t.summary)}</span></a></li>`).join('')}</ol>`;
   index.outline = [{ level: 1, id: 'tutorials', head: 'Tutorials' }];
   return all;
 }
@@ -248,10 +261,17 @@ function build() {
     written.set(url, html);
   };
   const shell = (url: string, o: Omit<Parameters<typeof layout>[0], 'f' | 'root'>) =>
-    write(url, layout({ f, root: '../'.repeat(url.split('/').length - 1), ...o }));
+    write(url, layout({ f, root: '../'.repeat(url.split('/').length - 1), canonical: SITE && SITE + url, ...o }));
 
   shell('', { title: 'Kalipso: the multi-agent IDE that lives in your terminal', desc: TAGLINE, tab: 'home', mode: 'Home', bodyClass: 'home', body: home(f, ''), scripts: ['home.js'] });
   shell('install/', { title: 'Install · Kalipso', desc: 'Install Kalipso and kalipso-cli on Linux, macOS and Windows.', tab: 'install', mode: 'Install', bodyClass: 'deck', body: install(f, '../') });
+  const deck = (url: string, mode: string, desc: string, body: string, scripts?: string[]) =>
+    shell(url, { title: `${mode} · Kalipso`, desc, tab: '', mode, bodyClass: 'deck', body, scripts });
+  deck('license/', 'License', 'Kalipso is open source under the MIT License, built on Ratatui, WezTerm and other open-source projects.', license(read('LICENSE')));
+  deck('privacy/', 'Privacy', 'No telemetry, no analytics, no account: every request Kalipso and kalipso.sh make, and how to turn the optional ones off.', privacy('../'));
+  deck('security/', 'Security', 'How to report a vulnerability in Kalipso privately, and what Kalipso does to keep a cloned repository from running code.', security('../'));
+  deck('compare/', 'Compare', 'Kalipso next to Cursor, VS Code, Zed and tmux with agent CLIs: agents, editing, git, SSH, license and price.', compare('../'));
+  deck('changelog/', 'Changelog', 'Every Kalipso release, newest first, with what changed.', changelog());
   for (const p of all) {
     const root = '../'.repeat(p.url.split('/').length - 1);
     shell(p.url, { title: `${p.title} · Kalipso ${p.group}`, desc: p.summary || TAGLINE, tab: p.group, mode: 'Editor', bodyClass: 'docs', body: ide(f, root, p, all) });
@@ -259,16 +279,21 @@ function build() {
   // A 404 that GitHub Pages serves from any depth, so it links absolutely.
   writeFileSync(
     join(OUT, '404.html'),
-    layout({ f, root: BASE, title: 'Not found · Kalipso', desc: TAGLINE, tab: 'home', mode: '404', bodyClass: 'deck', body: `<main id="main" class="lost"><pre aria-hidden="true">  ~  ~   ~ ~    ~\n ~   ~ ~    ~  ~</pre><h1 class="big">Lost at sea.</h1><p class="lede">bash: no such page. Try <a href="${BASE}docs/">the docs</a>, or press <kbd>Ctrl</kbd><kbd>P</kbd>.</p></main>` }),
+    layout({ f, root: BASE, title: 'Not found · Kalipso', desc: TAGLINE, tab: 'home', mode: '404', bodyClass: 'deck', body: `<main id="main" class="lost"><h1 class="big">Lost at sea.</h1>${sea()}<p class="lede">bash: no such page. Search with <kbd>Ctrl</kbd><kbd>P</kbd>, or head back to dry land:</p><div class="ctas"><a class="btn primary" href="${BASE}">${icon('home')}Home</a><a class="btn" href="${BASE}docs/">${icon('book')}Docs</a><a class="btn" href="${BASE}tutorials/">${icon('terminal')}Tutorials</a><a class="btn" href="${BASE}install/">${icon('download')}Install</a></div></main>` }),
   );
 
   writeFileSync(join(OUT, 'search.json'), JSON.stringify(searchIndex(all)));
   writeFileSync(join(OUT, 'agents.json'), JSON.stringify(f.agents));
   for (const f of ['logo.svg', 'ratatui.svg', 'wezterm.svg']) cpSync(join(DOCS, f), join(OUT, f));
-  cpSync(join(HERE, 'src', 'style.css'), join(OUT, 'style.css'));
+  cpSync(join(DOCS, 'screenshot.png'), join(OUT, 'og.png'));
+  for (const f of ['style.css', 'nexow.png']) cpSync(join(HERE, 'src', f), join(OUT, f));
   for (const name of ['main', 'home'])
     writeFileSync(join(OUT, `${name}.js`), stripTypeScriptTypes(readFileSync(join(HERE, 'src', `${name}.ts`), 'utf8')));
   writeFileSync(join(OUT, '.nojekyll'), '');
+  if (SITE) {
+    writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...written.keys()].map((url) => `  <url><loc>${SITE}${url}</loc></url>`).join('\n')}\n</urlset>\n`);
+    writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
+  }
   checkLinks(written);
   return written.size + 1;
 }
@@ -288,7 +313,7 @@ function checkLinks(written: Map<string, string>) {
   if (broken.length) throw new Error(`broken links:\n  ${broken.join('\n  ')}`);
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain' };
 
 if (process.argv.includes('--serve')) {
   build();
