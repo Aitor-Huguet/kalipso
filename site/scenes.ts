@@ -343,6 +343,50 @@ async function acceptTheFix(k: Kalipso) {
   await k.until(/Fixed: /, 30);
 }
 
+/** A small project of its own beside ~/tides, for the project tabs, trusted by Claude Code like it. */
+function sibling(root: string, name: string, files: Record<string, string>) {
+  const dir = join(dirname(root), name);
+  mkdirSync(dir, { recursive: true });
+  git(dir, ['init', '-q']);
+  write(dir, files);
+  git(dir, ['add', '-A']);
+  const [who, email] = PEOPLE.marina;
+  const when = '2026-11-20T10:00 +0000';
+  git(dir, ['commit', '-q', '-m', 'chore: start ' + name], {
+    GIT_AUTHOR_NAME: who, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: who, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when,
+  });
+  const settings = join(dirname(root), '.claude.json');
+  const claude = JSON.parse(readFileSync(settings, 'utf8'));
+  claude.projects[dir] = claude.projects[root];
+  writeFileSync(settings, JSON.stringify(claude));
+}
+
+/** Taps AltGr, then presses `key`, and checks the window went to the tab whose pane is `pane`. */
+async function altgr(k: Kalipso, key: string, label: string, text: string, pane: number) {
+  k.say(`AltGr, ${label}`, text);
+  await k.wait(0.8);
+  k.key('ISO_Level3_Shift');
+  await k.wait(0.45);
+  k.key(key);
+  await k.wait(0.5);
+  if (k.focus() !== String(pane)) throw new Error(`AltGr, ${label} went to pane ${k.pane}, not ${pane}`);
+  await k.wait(1.8);
+}
+
+/** Opens a new project tab on the welcome, and the project there that `name` finds. */
+async function openTab(k: Kalipso, name: string, text: string) {
+  const before = k.focus();
+  await k.press('Ctrl+Shift+T', text, 'ctrl+shift+t', 0.3);
+  await k.until(() => k.focus() !== before, 10);
+  await k.until('Open a folder');
+  k.say(`"${name}"`, 'Type to find the project');
+  await k.wait(0.4);
+  await k.type(name, 90);
+  await k.wait(1);
+  await k.press('Enter', 'Open it: its own files, editor and Claude Code', 'Return', 0.3);
+  await k.until('for shortcuts');
+}
+
 // ---- The scenes ----
 
 export const SCENES: Scene[] = [
@@ -745,6 +789,58 @@ export const SCENES: Scene[] = [
       k.chapter('look-at-pictures');
       await openFile(k, 'harborpng', 'PNG, JPEG, GIF, WebP, BMP and ICO open as pictures');
       await k.wait(4);
+    },
+  },
+  {
+    name: 'projects-in-tabs',
+    setup(root) {
+      sibling(root, 'harbor', {
+        'README.md': '# harbor\n\nBerths and arrivals for a small port, as a web page.\n',
+        'package.json': '{\n  "name": "harbor",\n  "version": "0.1.0",\n  "type": "module"\n}\n',
+        'src/berths.ts': 'export type Berth = { name: string; length: number };\n\nexport const berths: Berth[] = [\n  { name: "North quay", length: 120 },\n  { name: "Fish dock", length: 40 },\n];\n',
+      });
+      sibling(root, 'lighthouse', {
+        'README.md': '# lighthouse\n\nThe light\'s sequence for each lighthouse on the coast.\n',
+        'lighthouse.py': 'FLASHES = {"Cabo da Roca": (4, 18), "Bugio": (3, 5)}\n\n\ndef period(name: str) -> int:\n    return FLASHES[name][1]\n',
+      });
+    },
+    async run(k) {
+      // Right Alt is AltGr, as on most keyboards outside the US. Keycode 92 is AltGr too, and xdotool
+      // would press that one, which isn't the Right Alt key that readies a switch.
+      execFileSync('setxkbmap', ['us', '-option', 'lv3:ralt_switch'], { env: k.env });
+      execFileSync('xmodmap', ['-e', 'keycode 92 = NoSymbol'], { env: k.env });
+      k.chapter('open-another-project');
+      k.say('', 'One window, one project: tides');
+      await k.wait(2.5);
+      await openTab(k, 'harbor', 'A new project tab, on the welcome');
+      await k.wait(1.5);
+      k.say('', 'The tab bar: each project, with its number');
+      await k.wait(3.5);
+      k.chapter('switch-with-altgr');
+      k.say('AltGr', "Tap it: press AltGr and let it go. Don't hold it down");
+      await k.wait(3);
+      await altgr(k, 'Left', '←', 'Tap AltGr, then ←: the previous project', 0);
+      await altgr(k, 'Right', '→', 'Tap AltGr again, then →: the next one', 1);
+      k.chapter('go-straight-to-a-tab-by-its-number');
+      await openTab(k, 'lighthouse', 'A third project');
+      await k.wait(1);
+      k.say('', 'Three projects, numbered 1 to 3');
+      k.poster();
+      await k.wait(2.5);
+      await altgr(k, '1', '1', 'Tap AltGr, then 1: tab 1', 0);
+      await altgr(k, '3', '3', 'Then 3: tab 3', 2);
+      await altgr(k, '2', '2', 'Then 2: tab 2', 1);
+      k.chapter('without-altgr');
+      await k.press('Ctrl+Tab', 'The next project tab, on any keyboard', 'ctrl+Tab', 2);
+      await k.press('Ctrl+Shift+Tab', 'The previous one', 'ctrl+shift+Tab', 2);
+      await k.press('Ctrl+Shift+1', 'Tab 1, on a US keyboard', 'ctrl+shift+1', 2);
+      if (k.focus() !== '0') throw new Error(`Ctrl+Shift+1 went to pane ${k.pane}`);
+      k.chapter('close-a-project');
+      await altgr(k, '3', '3', 'Back to lighthouse', 2);
+      await k.press('Ctrl+Q', 'Quit its kalipso-cli', 'ctrl+q', 1.6);
+      await k.press('y', 'Yes: its tab closes, and the others stay', 'y', 1);
+      await k.until(() => k.focus() !== '2', 10);
+      await k.wait(3);
     },
   },
   {
