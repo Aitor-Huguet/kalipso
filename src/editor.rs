@@ -21,7 +21,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::git::{Mark, line_marks};
 use crate::lsp::Diagnostic;
-use crate::ui::{TabHits, tab_line};
+use crate::ui::{Clicks, TabHits, tab_line};
 use crate::{markdown, media, theme};
 
 const TAB_WIDTH: usize = 4;
@@ -1511,6 +1511,10 @@ pub struct Editor {
     ghost_rows: Option<(usize, usize)>,
     /// Where the last draw put the Preview and Code buttons.
     switch: Option<[Rect; 2]>,
+    /// The tab the left button went down on, which a release on another tab moves there.
+    dragging: Option<usize>,
+    /// The tabs clicked, for a double click to rename a file.
+    clicks: Clicks<usize>,
 }
 
 /// A completion Claude suggested. It only shows while its tab, text and cursor are as they
@@ -1661,6 +1665,15 @@ impl Editor {
             self.docs.remove(index);
             self.active = self.active.min(self.docs.len().saturating_sub(1));
         }
+    }
+
+    /// Moves tab `from` to `to`, and shows it.
+    pub fn move_tab(&mut self, from: usize, to: usize) {
+        let doc = self.docs.remove(from);
+        self.docs.insert(to, doc);
+        self.active = to;
+        self.ghost = None; // It knows its tab by place.
+        self.clicks = Clicks::default(); // So does a click.
     }
 
     pub fn cycle(&mut self, delta: isize) {
@@ -1982,13 +1995,39 @@ impl Editor {
         }
     }
 
-    pub fn on_mouse(&mut self, mouse: MouseEvent) {
-        if let MouseEventKind::Down(MouseButton::Left) = mouse.kind
-            && let Some(index) = self.tabs.at(mouse.column, mouse.row)
-        {
-            self.active = index;
-            return;
+    /// Returns a file to rename, on a double click on its tab.
+    pub fn on_mouse(&mut self, mouse: MouseEvent) -> Option<PathBuf> {
+        // Not a tab closed since the last draw.
+        let tab = (self.tabs.at(mouse.column, mouse.row)).filter(|&tab| tab < self.docs.len());
+        if let MouseEventKind::Down(_) = mouse.kind {
+            self.dragging = None;
         }
+        if let (MouseEventKind::Down(MouseButton::Left), Some(index)) = (mouse.kind, tab) {
+            self.active = index;
+            self.dragging = Some(index);
+            return (self.clicks.double(index))
+                .then(|| self.docs[index].path.clone())
+                .flatten();
+        }
+        if let Some(from) = self.dragging {
+            match mouse.kind {
+                MouseEventKind::Drag(_) => return None,
+                MouseEventKind::Up(_) => {
+                    self.dragging = None;
+                    if let Some(to) = tab.filter(|&to| to != from && from < self.docs.len()) {
+                        self.move_tab(from, to);
+                    }
+                    return None;
+                }
+                _ => {}
+            }
+        }
+        self.on_file_mouse(mouse);
+        None
+    }
+
+    /// The mouse in the open file, or on its Preview and Code buttons.
+    fn on_file_mouse(&mut self, mouse: MouseEvent) {
         let hit = |rect: &Rect| rect.contains((mouse.column, mouse.row).into());
         if let MouseEventKind::Down(MouseButton::Left) = mouse.kind
             && let Some(at) = self.switch.and_then(|rects| rects.iter().position(hit))

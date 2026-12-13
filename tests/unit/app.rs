@@ -1370,7 +1370,7 @@ fn open_files_and_tabs_are_saved_as_they_change_and_reopened() {
     );
     assert_eq!(active, 0, "b.txt is gone, so a.txt is the one left");
     let (tabs, active) = again.claude.saved();
-    let kinds: Vec<Kind> = tabs.iter().map(|(kind, _)| *kind).collect();
+    let kinds: Vec<Kind> = tabs.iter().map(|(kind, ..)| *kind).collect();
     assert_eq!(kinds, [Kind::Claude, Kind::Shell, codex]);
     assert_eq!(
         tabs[0].1.as_deref(),
@@ -2730,11 +2730,13 @@ fn copy_cut_paste_and_duplicate_and_open_files_follow_a_move() {
     fs::create_dir(dir.join("sub")).unwrap();
     fs::write(dir.join("a.txt"), "a").unwrap();
     app.files.refresh();
-    app.open_file(&dir.join("a.txt"));
-    app.set_focus(Focus::Files);
     let ctrl = |app: &mut App, c| press(app, KeyCode::Char(c), KeyModifiers::CONTROL);
 
-    app.files.reveal(&dir.join("a.txt"));
+    // A click opens the file and leaves the focus in Files, for Ctrl+C to copy the file.
+    let a = find_on_screen(&mut app, "a.txt");
+    click(&mut app, a);
+    assert_eq!(app.editor.docs[0].path, Some(dir.join("a.txt")));
+    assert_eq!(app.focus, Focus::Files);
     ctrl(&mut app, 'c');
     ctrl(&mut app, 'v');
     wait_for_copy(&mut app, &events);
@@ -3154,4 +3156,86 @@ fn the_kalipso_window_hears_where_alt_arrows_leave_and_what_to_open() {
         app.to_terminal
             .ends_with(&theme::user_var("KALIPSO_EDGE", "first"))
     );
+}
+
+#[test]
+fn a_double_click_renames_a_tab_and_a_tab_dropped_on_another_takes_its_place() {
+    use MouseButton::Left;
+    use MouseEventKind::{Down, Drag, Up};
+    let (mut app, dir) = app_in("tabs");
+    fs::write(dir.join("a.txt"), "a\n").unwrap();
+    fs::write(dir.join("b.txt"), "b\n").unwrap();
+    app.editor.open(&dir.join("a.txt")).unwrap();
+    app.editor.open(&dir.join("b.txt")).unwrap();
+
+    // Editor tabs: their file is renamed.
+    let (a, b) = (
+        find_on_screen(&mut app, "a.txt"),
+        find_on_screen(&mut app, "b.txt"),
+    );
+    mouse(&mut app, Down(Left), b);
+    mouse(&mut app, Drag(Left), a);
+    mouse(&mut app, Up(Left), a);
+    let paths: Vec<_> = (app.editor.docs.iter())
+        .filter_map(|doc| doc.path.clone())
+        .collect();
+    assert_eq!(paths, [dir.join("b.txt"), dir.join("a.txt")]);
+    assert_eq!(app.editor.active, 0, "the tab moved shows");
+    let a = find_on_screen(&mut app, "a.txt");
+    click(&mut app, a);
+    assert!(app.modal.is_none(), "one click only shows it");
+    click(&mut app, a);
+    assert!(matches!(&app.modal, Some(Modal::Input { title, .. }) if title == "Rename a.txt to"));
+    type_text(&mut app, "c.txt");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(dir.join("c.txt").is_file() && !dir.join("a.txt").exists());
+    assert_eq!(app.editor.docs[1].path, Some(dir.join("c.txt")));
+
+    // Terminal tabs: the tab is, and keeps its name in the session. The first draw started tab 1.
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.set_focus(Focus::Claude);
+    let (two, three) = (
+        find_on_screen(&mut app, "2 terminal"),
+        find_on_screen(&mut app, "3 terminal"),
+    );
+    mouse(&mut app, Down(Left), three);
+    mouse(&mut app, Drag(Left), two);
+    assert!(app.selection.is_none(), "dragging a tab selects no text");
+    mouse(&mut app, Up(Left), two);
+    let numbers: Vec<u64> = app.claude.programs().iter().map(|tab| tab.number).collect();
+    assert_eq!(numbers, [1, 3, 2]);
+    let three = find_on_screen(&mut app, "3 terminal");
+    click(&mut app, three);
+    click(&mut app, three);
+    assert!(
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 3 to"))
+    );
+    type_text(&mut app, "server");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(screen_text(&mut app).contains("3 server"));
+    app.handle(Event::Tick);
+    let path = session::file(&app.servers.config_path, &app.root);
+    let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved["tabs"][1]["name"], "server", "{saved}");
+    assert_eq!(saved["tabs"][2].get("name"), None);
+    let (tx, _rx) = mpsc::sync_channel(8);
+    let mut again = App::new(dir.clone(), tx.clone());
+    again.servers = Servers::with_config(dir.clone(), tx, app.servers.config_path.clone());
+    again.restore_session();
+    assert_eq!(
+        again.claude.name(2).as_deref(),
+        Some("server"),
+        "reopened as tab 2, with its name"
+    );
+    drop(again);
+
+    app.claude.rename(3, " ");
+    assert_eq!(
+        app.claude.name(3).as_deref(),
+        Some("terminal"),
+        "back to its own"
+    );
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
 }

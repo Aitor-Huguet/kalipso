@@ -2787,10 +2787,15 @@ impl App {
                 self.history_more();
             }
             CHANGES => {}
-            _ => {
-                let cmd = self.files.on_mouse(mouse);
-                self.run_files_cmd(cmd);
-            }
+            _ => match self.files.on_mouse(mouse) {
+                // A click opens the file but keeps the focus here, as VS Code does, so Ctrl+C
+                // and Ctrl+V still copy and paste files.
+                FilesCmd::Open(path) => {
+                    self.open_file(&path);
+                    self.set_focus(Focus::Files);
+                }
+                cmd => self.run_files_cmd(cmd),
+            },
         }
     }
 
@@ -4062,6 +4067,7 @@ impl App {
                 fs::create_dir_all(&path).map_err(text)?;
                 self.files.reveal(&path);
             }
+            Then::RenameTab(number) => self.claude.rename(number, value),
             Then::Rename(old) => {
                 let parent = old.parent().ok_or("Can't rename the project root")?;
                 let new = safe_join(parent, value)?;
@@ -4190,10 +4196,25 @@ impl App {
         };
         match target {
             Some(Focus::Files) => self.on_left_mouse(mouse),
-            Some(Focus::Editor) => self.editor.on_mouse(mouse),
+            Some(Focus::Editor) => {
+                if let Some(path) = self.editor.on_mouse(mouse) {
+                    self.run_files_cmd(FilesCmd::Rename(path));
+                }
+            }
             Some(Focus::Claude) => {
-                if let Err(err) = self.claude.on_mouse(mouse) {
-                    self.message = Some(err);
+                match self.claude.on_mouse(mouse) {
+                    Ok(Some(number)) => {
+                        let name = self.claude.name(number).unwrap_or_default();
+                        let title =
+                            format!("Rename tab {number} to (empty for its program's title)");
+                        self.modal = Some(Modal::input(title, &name, Then::RenameTab(number)));
+                    }
+                    Ok(None) => {}
+                    Err(err) => self.message = Some(err),
+                }
+                // Dragging a tab doesn't select the text it passes over.
+                if self.claude.dragging.is_some() {
+                    self.selection = None;
                 }
             }
             None => {}

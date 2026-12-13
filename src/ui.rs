@@ -1,6 +1,8 @@
 //! Small widgets shared by the panes: tab rows and action rows, with where each tab or button
 //! landed for mouse clicks.
 
+use std::time::{Duration, Instant};
+
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -25,6 +27,26 @@ impl TabHits {
             .iter()
             .find(|(i, _)| *i == index)
             .map(|&(_, rect)| rect)
+    }
+}
+
+/// Tells a double click from two clicks: the same thing clicked again within half a second.
+pub struct Clicks<T>(Option<(T, Instant)>);
+
+impl<T> Default for Clicks<T> {
+    fn default() -> Self {
+        Clicks(None)
+    }
+}
+
+impl<T: PartialEq> Clicks<T> {
+    /// Notes a click on `target`. Returns whether it makes a double click, which a third click
+    /// doesn't continue.
+    pub fn double(&mut self, target: T) -> bool {
+        let double = (self.0.as_ref())
+            .is_some_and(|(last, at)| *last == target && at.elapsed() < Duration::from_millis(500));
+        self.0 = (!double).then(|| (target, Instant::now()));
+        double
     }
 }
 
