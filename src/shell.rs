@@ -41,6 +41,10 @@ pub fn hook(command: &mut CommandBuilder) {
             let before = command
                 .get_env("PROMPT_COMMAND")
                 .and_then(|before| before.to_str());
+            // Hooked already, as a kalipso-cli started from one of the window's shells is.
+            if before.is_some_and(|before| before.contains(hook)) {
+                return;
+            }
             let hook = match before.filter(|before| !before.trim().is_empty()) {
                 Some(before) => format!("{before}\n{hook}"),
                 None => hook.to_owned(),
