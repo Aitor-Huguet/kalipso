@@ -42,6 +42,7 @@ use crossterm::style::Print;
 use crossterm::terminal::SetTitle;
 
 use app::{App, Event};
+use welcome::Choice;
 
 /// Tells terminals that support it (WezTerm) that Kalipso is running, so a config can
 /// pass Alt+arrows and Alt+1-4 through to us. The value is base64 for "1". See README.
@@ -91,6 +92,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
+    let mut shell = false; // The welcome's Terminal, started once the terminal is released.
     let result = ratatui::run(|terminal| {
         // Wraps ratatui's hook, which leaves raw mode and the alternate screen. Only the main
         // thread's panic ends the app: another thread's would leave it running on a torn-down
@@ -124,11 +126,17 @@ fn main() -> ExitCode {
         // Also asks the terminal, so before anything reads input: the welcome and the input thread.
         media::init();
         let root = match start {
-            Some(root) => Ok(Some(root)),
+            Some(root) => Ok(Some(Choice::Folder(root))),
             None => welcome::run(terminal, &config),
         };
         let result = match root {
-            Ok(Some(root)) => run(terminal, root.clone(), resume).map(|next| Some((root, next))),
+            Ok(Some(Choice::Folder(root))) => {
+                run(terminal, root.clone(), resume).map(|next| Some((root, next)))
+            }
+            Ok(Some(Choice::Terminal)) => {
+                shell = true;
+                Ok(None)
+            }
             other => other.map(|_| None),
         };
         release_terminal()?;
@@ -137,6 +145,7 @@ fn main() -> ExitCode {
     let result = result.and_then(|next| match next {
         Some((root, (Some(resume), _))) => update::reopen(&root, resume),
         Some((_, (None, Some(folder)))) => Err(welcome::reexec(folder.as_deref())),
+        _ if shell => Err(welcome::shell()),
         _ => Ok(()),
     });
     match result {

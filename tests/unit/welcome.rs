@@ -102,7 +102,7 @@ fn typing_filters_projects_or_completes_a_path() {
 #[test]
 fn keys_move_past_headings_and_tab_completes_the_folder() {
     let home = temp_dir("keys");
-    let mut welcome = Welcome::new(home.clone(), Vec::new());
+    let mut welcome = Welcome::new(home.clone(), Vec::new(), false);
     assert_eq!(welcome.rows[0], Row::Nothing);
     welcome.step(1);
     assert_eq!(welcome.rows[welcome.list.selected().unwrap()], Row::Link(0));
@@ -113,14 +113,14 @@ fn keys_move_past_headings_and_tab_completes_the_folder() {
 
     // Past the folders that fit, a row says how many more there are, and is passed over.
     let many: Vec<_> = (0..12).map(|n| (home.join(n.to_string()), "git")).collect();
-    let mut welcome = Welcome::new(home.clone(), many);
+    let mut welcome = Welcome::new(home.clone(), many, false);
     assert_eq!(welcome.rows[FOLDER_ROWS], Row::More(2));
     welcome.step(FOLDER_ROWS as isize - 1);
     welcome.step(1);
     assert_eq!(welcome.rows[welcome.list.selected().unwrap()], Row::Link(0));
 
     fs::create_dir_all(home.join("code/app")).unwrap();
-    let mut welcome = Welcome::new(home.clone(), vec![(home.join("code"), "git")]);
+    let mut welcome = Welcome::new(home.clone(), vec![(home.join("code"), "git")], false);
     welcome.complete();
     assert_eq!(welcome.input.text(), "~/code/");
     welcome.step(1);
@@ -128,8 +128,36 @@ fn keys_move_past_headings_and_tab_completes_the_folder() {
     assert_eq!(welcome.input.text(), "~/code/app/");
     assert_eq!(
         welcome.open(),
-        Break(Some(home.join("code/app"))),
+        Break(Some(Choice::Folder(home.join("code/app")))),
         "Enter opens the folder itself"
     );
+    fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn in_the_window_a_row_and_ctrl_t_open_a_terminal() {
+    let home = temp_dir("terminal");
+    let projects = vec![(home.join("app"), "recent")];
+    let welcome = Welcome::new(home.clone(), projects.clone(), false);
+    assert!(
+        !welcome.rows.contains(&Row::Terminal),
+        "only in the Kalipso window"
+    );
+
+    let mut welcome = Welcome::new(home.clone(), projects, true);
+    assert_eq!(welcome.rows[1], Row::Terminal, "after the folders");
+    assert_eq!(
+        welcome.open(),
+        Break(Some(Choice::Folder(home.join("app")))),
+        "Enter still opens the first project"
+    );
+    welcome.step(1);
+    assert_eq!(welcome.open(), Break(Some(Choice::Terminal)));
+    let ctrl_t = Event::Key(event::KeyEvent::new(
+        KeyCode::Char('t'),
+        KeyModifiers::CONTROL,
+    ));
+    welcome.step(-1);
+    assert_eq!(welcome.handle(ctrl_t), Break(Some(Choice::Terminal)));
     fs::remove_dir_all(&home).unwrap();
 }
