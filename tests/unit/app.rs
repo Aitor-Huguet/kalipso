@@ -2730,11 +2730,13 @@ fn copy_cut_paste_and_duplicate_and_open_files_follow_a_move() {
     fs::create_dir(dir.join("sub")).unwrap();
     fs::write(dir.join("a.txt"), "a").unwrap();
     app.files.refresh();
-    app.open_file(&dir.join("a.txt"));
-    app.set_focus(Focus::Files);
     let ctrl = |app: &mut App, c| press(app, KeyCode::Char(c), KeyModifiers::CONTROL);
 
-    app.files.reveal(&dir.join("a.txt"));
+    // A click opens the file and leaves the focus in Files, for Ctrl+C to copy the file.
+    let a = find_on_screen(&mut app, "a.txt");
+    click(&mut app, a);
+    assert_eq!(app.editor.docs[0].path, Some(dir.join("a.txt")));
+    assert_eq!(app.focus, Focus::Files);
     ctrl(&mut app, 'c');
     ctrl(&mut app, 'v');
     wait_for_copy(&mut app, &events);

@@ -2787,10 +2787,15 @@ impl App {
                 self.history_more();
             }
             CHANGES => {}
-            _ => {
-                let cmd = self.files.on_mouse(mouse);
-                self.run_files_cmd(cmd);
-            }
+            _ => match self.files.on_mouse(mouse) {
+                // A click opens the file but keeps the focus here, as VS Code does, so Ctrl+C
+                // and Ctrl+V still copy and paste files.
+                FilesCmd::Open(path) => {
+                    self.open_file(&path);
+                    self.set_focus(Focus::Files);
+                }
+                cmd => self.run_files_cmd(cmd),
+            },
         }
     }
 
