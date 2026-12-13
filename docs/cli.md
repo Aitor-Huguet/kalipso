@@ -9,7 +9,8 @@ With no folder, from your home folder or `/` (as the Kalipso app starts it from 
 reopens the project you worked in last, with its files and tabs. The first time there's none, and it
 shows the welcome: a recent project, a git repository found in your home folder, or any folder by
 its path (Tab completes it), and the tutorials and docs on [kalipso.sh](https://kalipso.sh). Typing a
-word finds a project. **Alt+O** brings the welcome back to open another folder.
+word finds a project. **Alt+O** brings the welcome back to open another folder. In the Kalipso window,
+its **Terminal** row (or Ctrl+T) turns the tab into a plain shell instead.
 
 **Ctrl+Q** quits. It asks first when files are unsaved or the Terminal pane has tabs open, as Kalipso
 can't tell whether an agent is in the middle of a task: `y` quits, Esc stays. Agent sessions stop
