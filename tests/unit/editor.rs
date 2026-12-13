@@ -178,10 +178,7 @@ fn find_wraps_and_uses_smart_case() {
 }
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-editor-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::test_support::dir(&format!("editor-{name}"))
 }
 
 fn save_round_trip(dir: &Path, original: &[u8]) -> Vec<u8> {
@@ -212,7 +209,6 @@ fn saving_reproduces_line_endings_exactly() {
             String::from_utf8_lossy(original)
         );
     }
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -237,7 +233,6 @@ fn save_keeps_permissions_and_follows_symlinks_and_leaves_no_temp_file() {
         0o750
     );
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -249,7 +244,6 @@ fn binary_and_invalid_utf8_files_are_refused() {
     let latin = dir.join("b.txt");
     fs::write(&latin, b"caf\xe9").unwrap();
     assert!(load_text(&latin).unwrap_err().contains("UTF-8"));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -289,7 +283,6 @@ fn disk_changes_reload_clean_buffers_and_never_touch_dirty_ones() {
     assert_eq!(editor.docs[0].conflict, Some(Conflict::Deleted));
     assert!(matches!(editor.save(), EditorCmd::None));
     assert!(path.exists(), "saving a deleted file recreates it");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -314,7 +307,6 @@ fn pipes_and_devices_are_refused_instead_of_hanging() {
             .unwrap_err();
         assert_eq!(error, "not a regular file", "{path:?}");
     }
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -331,7 +323,6 @@ fn the_temp_file_for_a_private_file_is_private_from_the_start() {
         fs::metadata(&secret).unwrap().permissions().mode() & 0o777,
         0o600
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -357,7 +348,6 @@ fn a_jump_to_a_file_that_cannot_open_moves_nothing() {
     assert_eq!(editor.docs[0].buf.cursor.line, 2);
     assert!(matches!(editor.jump_back(), EditorCmd::None));
     assert_eq!(editor.docs[0].buf.cursor.line, 1);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -517,7 +507,6 @@ fn markdown_opens_as_a_preview_that_alt_v_and_the_switcher_flip() {
     assert_eq!(editor.docs[0].look, Look::Preview);
     editor.on_mouse(click(57)); // " Code "
     assert_eq!(editor.docs[0].look, Look::Code);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -546,7 +535,6 @@ fn a_markdown_preview_draws_its_pictures_in_place_of_their_alt_text() {
     let at = |needle: &str| rows.iter().position(|row| row.contains(needle)).unwrap();
     assert_eq!(at("▣ Gone") - at("Top"), 5, "{rows:#?}");
     assert!(rows[at("Top") + 2].contains(['▀', '▄']), "{rows:#?}");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -567,5 +555,4 @@ fn an_image_opens_as_a_picture_that_is_never_saved() {
     editor.on_key(with(KeyCode::Char('s'), KeyModifiers::CONTROL), "");
     assert!(editor.docs[0].save_to(&path).is_err());
     assert_eq!(fs::read(&path).unwrap(), before);
-    fs::remove_dir_all(&dir).unwrap();
 }

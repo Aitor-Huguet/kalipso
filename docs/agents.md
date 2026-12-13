@@ -55,6 +55,25 @@ Drag a tab onto another to put it there. A double click names a tab, in place of
 title (`3 server`, say); an empty name gives the title back. The name is saved with the session,
 so it comes back when the project reopens.
 
+### What each agent is doing
+
+A mark at the end of each tab says what its agent is doing, so you can leave one working and see
+from another tab when it needs you:
+
+| Mark | The agent |
+|---|---|
+| `●` | is working |
+| `?` (on yellow) | waits on you: a question, a permission to run a command, a plan to approve, a login |
+| `✓` | has finished its task. The mark goes once you type in that tab |
+| `✗` | failed and stopped |
+
+Agents say it themselves through the Program Status Protocol (OSC 7501): Claude Code, Codex,
+Antigravity CLI, OpenCode 2, Qwen Code, Amp, Crush, Goose and Droid, in their recent versions. For the
+others, such as Cursor CLI, Kalipso guesses from the tab's output once you've typed there: `●` while
+it keeps coming, `✓` once it stops. A guess can't tell a question from a pause, so those tabs never
+show `?`. In the Kalipso window the [project tabs](desktop.md#several-projects-in-one-window) show
+the same marks for their agents.
+
 ### Installing an agent
 
 If the program isn't installed, its tab shows the agent's official installer and an **Install**
@@ -89,7 +108,7 @@ Every key goes to the tab's program except the [global keys](cli.md#global-keys)
 | Key | Action |
 |---|---|
 | Shift+←/→ | Previous / next tab in the pane |
-| Alt+1…9 | The first to ninth tab |
+| Alt+1…9 | The first to ninth tab (Alt+1…4 in the Kalipso window, whose Alt+5…0 switch themes) |
 | Alt+T / Alt+W | New tab / close the tab |
 | Alt+S | Scroll mode: ↑/↓, PgUp/PgDn and Home/End move back through the tab's last 10,000 lines, or scroll a full-screen program such as Claude Code. Esc or `q` leaves |
 
@@ -135,7 +154,7 @@ footer's **Skills** popover lists every agent's, with a ✓ on those that are on
   opens a tab if none runs that agent.
 - **Tab**, or a click on the ✓, turns a skill on or off in the agent's own settings, for its new
   sessions.
-- Skills a Claude tab's conversation has used say "used".
+- Skills the active Claude tab's conversation has used say "used".
 
 An agent shows when its own folder is in your home, such as `~/.codex` for Codex. Paths below are
 under your home folder (`~`) or the project (`./`):

@@ -15,8 +15,8 @@ The menu has **1** a terminal, **2** Claude Code, **3** Codex, **4** Antigravity
 **6** Copilot CLI, **7** Aider, **8** Qwen Code, **9** Cursor CLI, **a** Amp, **b** Crush, **c** Goose
 and **d** Droid. Esc closes the tab instead.
 
-If the program isn't installed, its tab offers the official installer. Type `y`, or click its
-**Install** button, and it runs there.
+If the program isn't installed, its tab offers the official installer. Type `y` and press Enter, or
+click its **Install** button, and it runs there.
 
 ## Switch between them
 
@@ -80,8 +80,9 @@ g  Take the selected file as it is on their branch
 r  Have Claude review the comparison
 ```
 
-Each asks first. If a cherry-pick conflicts, the files show as `UU`: fix them, then run
-`git cherry-pick --continue` in a terminal tab.
+`p` and `g` ask first. If a cherry-pick conflicts, Esc leaves the comparison and the files show
+under **Merge conflicts**, marked `!`: fix them, then run `git cherry-pick --continue` in a terminal
+tab.
 
 ## Come back tomorrow
 

@@ -184,6 +184,11 @@ pub const COMMANDS: &[Command] = &[
     window("New window: the welcome", "", "window"),
     window("Next project tab", "Ctrl+Tab", "next"),
     window("Previous project tab", "Ctrl+Shift+Tab", "previous"),
+    window(
+        "Full screen, and back to the small window",
+        "Alt+Enter",
+        "fullscreen",
+    ),
     window("Split: a terminal above", "Alt+Shift+↑", "split Up"),
     window("Split: a terminal below", "Alt+Shift+↓", "split Down"),
     window("Split: a terminal on the left", "Alt+Shift+←", "split Left"),

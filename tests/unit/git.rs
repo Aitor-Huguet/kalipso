@@ -66,10 +66,7 @@ pub fn run(dir: &Path, args: &[&str]) {
 }
 
 pub fn repo(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-git-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let dir = dir.canonicalize().unwrap();
+    let dir = crate::test_support::dir(&format!("git-{name}"));
     run(&dir, &["init", "-q"]);
     dir
 }
@@ -111,7 +108,6 @@ fn snapshot_reports_changes_and_base_text() {
         (dir.join("tracked.txt"), Some("one\n".to_owned()))
     );
     assert_eq!(snapshot.bases[1], (dir.join("new file.txt"), None));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -133,7 +129,6 @@ fn bases_load_only_when_head_moved() {
     let moved = snapshot(&dir, &[(dir.join("a.txt"), first.clone())]).unwrap();
     assert_ne!(moved.head, first);
     assert_eq!(moved.bases[0].1.as_deref(), Some("two\n"));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -153,21 +148,17 @@ fn a_subfolder_project_gets_correct_paths_and_a_repo_without_commits_works() {
     let inner = snapshot(&root, &[(root.join("a.txt"), None)]).unwrap();
     assert_eq!(inner.changes[&root.join("a.txt")], Change::Modified);
     assert_eq!(inner.bases[0].1.as_deref(), Some("one\n"));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn no_repository_means_no_snapshot() {
-    let dir = std::env::temp_dir().join(format!("kalipso-git-none-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::dir("git-none");
     // Keeps git from finding a repository above the temp folder.
     let mut command = git(&dir);
     command.env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap());
     if output(command.args(["rev-parse", "--show-toplevel"])).is_none() {
         assert!(snapshot(&dir, &[]).is_none());
     }
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 /// A folder from an untrusted source can carry its own .git/config.
@@ -202,7 +193,6 @@ fn a_repositorys_config_cannot_make_the_background_check_run_programs() {
         !marker.exists(),
         "a program named in the repository's config ran"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 /// A script that leaves a marker if anything runs it, and the marker's path.
@@ -296,7 +286,6 @@ fn a_filter_that_cannot_be_turned_off_means_no_git_information() {
     run(&dir, &["config", "filter.a=b.clean", &script]);
     assert!(snapshot(&dir, &[]).is_none());
     assert!(!marker.exists(), "the repository's filter ran");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -306,8 +295,7 @@ fn a_partial_clone_never_fetches_with_settings_from_its_own_config() {
     run(&upstream, &["add", "."]);
     run(&upstream, &["commit", "-qm", "first"]);
     run(&upstream, &["config", "uploadpack.allowFilter", "true"]);
-    let dir = upstream.with_file_name(format!("kalipso-git-lazy-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir = upstream.with_file_name("git-lazy");
     let source = format!("file://{}", upstream.display());
     run(
         &upstream,
@@ -339,8 +327,6 @@ fn a_partial_clone_never_fetches_with_settings_from_its_own_config() {
             "{url}: a fetch ran a program from the config"
         );
     }
-    fs::remove_dir_all(&dir).unwrap();
-    fs::remove_dir_all(&upstream).unwrap();
 }
 
 /// Replaces HEAD with a copy carrying a (fake) signature, which `log` and `show` could check.
@@ -405,7 +391,6 @@ fn diffs_and_history_never_run_programs_from_the_repositorys_config() {
         !marker.exists(),
         "a program named in the repository's config ran"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -467,7 +452,6 @@ fn branches_compare_like_a_pull_request_and_never_run_repository_programs() {
         !marker.exists(),
         "a program named in the repository's config ran"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -532,5 +516,4 @@ fn history_has_parents_refs_and_bodies_and_status_keeps_both_letters() {
         ]
     );
     assert_eq!(diff(&dir, &dir.join("new.txt")).as_deref(), Some(""));
-    fs::remove_dir_all(&dir).unwrap();
 }

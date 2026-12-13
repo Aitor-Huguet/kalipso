@@ -5,10 +5,8 @@ use super::*;
 
 #[test]
 fn search_skips_ignored_and_secret_files() {
-    let root = std::env::temp_dir().join(format!("kalipso-search-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = crate::test_support::dir("search");
     fs::create_dir_all(root.join(".git")).unwrap();
-    let root = root.canonicalize().unwrap();
     fs::write(root.join(".gitignore"), "ignored.txt\n").unwrap();
     fs::write(root.join(".git/config"), "needle").unwrap();
     fs::write(root.join("ignored.txt"), "needle").unwrap();
@@ -35,7 +33,6 @@ fn search_skips_ignored_and_secret_files() {
     assert!(!more);
     let (hits, more) = search_files(&root, &root, &pattern, 1);
     assert_eq!((hits.len(), more), (1, true));
-    fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
@@ -60,10 +57,8 @@ fn every_kind_of_secret_is_skipped_but_its_templates_and_negated_ignores_are_not
         assert!(!is_secret_name(plain), "{plain}");
     }
 
-    let root = std::env::temp_dir().join(format!("kalipso-search-more-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = crate::test_support::dir("search-more");
     fs::create_dir_all(root.join("logs/.ssh")).unwrap();
-    let root = root.canonicalize().unwrap();
     fs::write(root.join(".gitignore"), "logs/*\n!logs/keep.log\n").unwrap();
     fs::write(root.join("logs/drop.log"), "needle").unwrap();
     fs::write(root.join("logs/keep.log"), "needle").unwrap();
@@ -89,5 +84,4 @@ fn every_kind_of_secret_is_skipped_but_its_templates_and_negated_ignores_are_not
         "a subfolder search still names paths from the root"
     );
     assert_eq!(hits[0].path, "logs/keep.log");
-    fs::remove_dir_all(&root).unwrap();
 }

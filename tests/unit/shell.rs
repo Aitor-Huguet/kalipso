@@ -9,9 +9,7 @@ const KALI: &str = "%F{%(#.blue.green)}┌──(%B%F{%(#.red.blue)}%n㉿%m%b%F{
 
 /// A repository on branch `feat/x`, in a folder of its own.
 fn repo(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-shell-{}-{name}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::dir(&format!("shell-{name}"));
     let git = |args: &[&str]| {
         Command::new("git")
             .args(args)
@@ -111,7 +109,6 @@ fn zsh_shows_the_branch_after_the_directory() {
     for prompt in ["%~ $(git_prompt_info)%# ", "%n@%m%# "] {
         assert_eq!(zsh(prompt, &dir).unwrap().0, prompt);
     }
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[cfg(unix)]
@@ -143,7 +140,6 @@ fn bash_shows_the_branch_after_the_directory() {
             "{shown}"
         );
     }
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]

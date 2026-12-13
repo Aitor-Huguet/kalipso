@@ -39,7 +39,7 @@ History shows the commits on every branch, remote branch and tag as a colored br
 branch keeps its own lane and color, `◉` marks HEAD, and names show as
 `(HEAD -> main, origin/main, tag: v1)`. When the tab is tall enough, the selected commit's full hash,
 author and email, date, parents and whole message show under the list. Reaching the bottom reads
-older commits. Alt+Z gives the pane the whole screen, which helps with a busy graph.
+older commits. Alt+Z gives the pane the whole window, which helps with a busy graph.
 
 | Key | Action |
 |---|---|
@@ -83,7 +83,8 @@ bugs, edge cases, security problems and improvements. It only reports; ask it to
 
 Commit messages and pull requests come from `claude -p --model claude-sonnet-5-5`, with no tools,
 no MCP servers, no hooks and only your user settings, not the project's, and no session saved.
-Claude reads the list of chosen files and their diff, new files whole, cut at 150,000 characters
+For commits, Claude reads the list of chosen files and their diff, new files whole; for a pull
+request, the branch's commits and its diff against the base. Either is cut at 150,000 characters
 when it's longer. It uses your Claude plan like any other prompt.
 
 The review is a full Claude Code tab, with your settings and permission rules, so it can read the
@@ -99,16 +100,20 @@ it: the commits only the first has, then the files it changed since they split. 
 |---|---|
 | Enter or click | Show the commit, or how the file changed |
 | `p` | Cherry-pick the commit onto the current branch |
+| `o` | Open the file |
 | `g` | Take the file as it is on the compared branch, replacing yours |
 | `P` / `r` | Pull request / review for these branches |
+| `b` | Compare other branches |
+| `R` | Read the comparison again |
 
 This is how you bring in an agent's work from its own branch: see
 [A team of agents](tutorials/03-agents.md).
 
 ## Safety
 
-Each git action asks first. If a cherry-pick conflicts, the conflicted files show as `UU`: fix them,
-then run `git cherry-pick --continue`, or `--abort`, in a terminal tab.
+Each git action asks first. If a cherry-pick or a revert conflicts, the conflicted files show under
+**Merge conflicts**, marked `!` (after Esc, if you were comparing branches): fix them, then run
+`git cherry-pick --continue` or `git revert --continue`, or `--abort`, in a terminal tab.
 
 What Kalipso reads by itself, for the tree, the gutter and these tabs, never runs a program that a
 repository's own config names: no fsmonitor, filters, text conversions, diff drivers or signature

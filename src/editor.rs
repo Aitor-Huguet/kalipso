@@ -2115,7 +2115,7 @@ impl Editor {
         } else {
             row
         };
-        let (tabs, hits) = tab_line(&titles, self.active, tabs_room);
+        let (tabs, hits) = tab_line(&titles, &[], self.active, tabs_room);
         self.tabs = hits;
         frame.render_widget(Paragraph::new(tabs), tabs_room);
         if switches {

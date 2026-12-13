@@ -4,10 +4,7 @@
 use super::*;
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-files-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::test_support::dir(&format!("files-{name}"))
 }
 
 fn names(tree: &FileTree) -> Vec<&str> {
@@ -60,7 +57,6 @@ fn tree_lists_folders_first_and_dims_ignored_files_until_hidden() {
 
     press(&mut tree, KeyCode::Char('.'));
     assert_eq!(names(&tree), ["src", "Alpha.txt", "zeta.txt"]);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -82,7 +78,6 @@ fn check_disk_notices_new_files_in_expanded_folders_and_keeps_selection() {
         tree.rows[tree.selected].name, "b.txt",
         "selection follows the path"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -118,7 +113,6 @@ fn the_wheel_scrolls_past_the_selection_and_keys_bring_it_back() {
     press(&mut tree, KeyCode::Down);
     draw(&mut tree);
     assert_eq!(tree.top, 1, "a key scrolls back to the selection");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -137,7 +131,6 @@ fn all_files_finds_nested_and_dot_files_but_not_ignored_ones() {
         all_files(&dir),
         [".github/ci.yml", ".gitignore", "src/deep/a.rs"]
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -166,7 +159,6 @@ fn deleting_a_symlink_keeps_its_target() {
     assert_eq!(count_inside(&target), 1);
     delete(&target).unwrap();
     assert!(!target.exists());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 fn names_of(paths: &[PathBuf]) -> Vec<String> {
@@ -209,7 +201,6 @@ fn space_shift_and_ctrl_a_pick_the_rows_commands_act_on() {
         press(&mut tree, KeyCode::Char('d')),
         FilesCmd::Delete { trash: true, .. }
     ));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -293,7 +284,6 @@ fn a_click_opens_on_release_a_drag_moves_onto_a_folder_and_a_right_click_asks_fo
     press(&mut tree, KeyCode::Char('C'));
     assert_eq!(names(&tree), ["sub", "a.txt", "b.txt"]);
     assert_eq!(tree.selected, 0, "the cursor goes to the folder it was in");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -336,7 +326,6 @@ fn paste_copies_beside_or_into_folders_and_moves_without_replacing_anything() {
         free_name(&dir, OsStr::new(".env"), false),
         dir.join(".env copy")
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -377,7 +366,6 @@ fn dragging_at_or_past_the_edge_scrolls_the_rows() {
         (names_of(&paths), to),
         (vec!["f00".to_owned()], dir.join("sub"))
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -409,5 +397,4 @@ fn a_double_click_on_a_file_renames_it_and_on_a_folder_opens_and_closes_it() {
     click(&mut tree, 0);
     click(&mut tree, 0);
     assert_eq!(tree.rows.len(), 2, "sub opened and closed again");
-    fs::remove_dir_all(&dir).unwrap();
 }

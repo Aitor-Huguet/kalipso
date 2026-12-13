@@ -52,7 +52,6 @@ fn counts_the_code_and_reads_the_history() {
         rows.iter()
             .any(|row| row.starts_with("Last commit") && row.contains("second"))
     );
-    fs::remove_dir_all(&dir).unwrap();
     assert_eq!(
         without_credentials("git@github.com:a/b.git"),
         "git@github.com:a/b.git"

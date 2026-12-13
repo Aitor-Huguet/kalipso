@@ -16,8 +16,8 @@ config.enable_kitty_keyboard = true
 --   KALIPSO_THEME    the theme kalipso-cli wears, for the window's other panes, its splits, to
 --                    wear it too: the number of one of base.lua's, 0 for none, or else its
 --                    colors, background, foreground and cursor, then a gradient's from the top.
---   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next`, `previous` or `quit`
---                    (all the tabs), then a count, so asking the same again is still a change.
+--   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next`, `previous`,
+--                    `fullscreen` (Alt+Enter's) or `quit` (all the tabs), then a count, so asking the same again is still a change.
 --   KALIPSO_EDGE     `first` or `last` when Alt+← or Alt+→ would walk out of its tabs.
 --   KALIPSO_ROOT     its project's folder, and KALIPSO_UNSAVED `1` while it has unsaved files,
 --                    for the tabs the windows keep, see `remember`.
@@ -234,6 +234,13 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
     end
   elseif what == 'next' or what == 'previous' then
     window:perform_action(act.ActivateTabRelative(what == 'next' and 1 or -1), pane)
+  elseif what == 'fullscreen' then
+    -- Whatever Alt+Enter does in base.lua: fills the screen, or makes the window small again.
+    for _, key in ipairs(config.keys) do
+      if key.key == 'Enter' and key.mods == 'ALT' then
+        window:perform_action(key.action, pane)
+      end
+    end
   end
 end)
 
@@ -263,21 +270,67 @@ local function walk(side)
     end
   end)
 end
+-- Alt+R names the tab as base.lua's does, but an empty name gives it back the project's. Ctrl+C
+-- leaves it as it was: the prompt takes Esc as a key, not as cancel.
+local rename = act.PromptInputLine {
+  description = 'Rename tab (empty for its own name, Ctrl+C to cancel)',
+  action = wezterm.action_callback(function(window, _, line)
+    if line then
+      window:active_tab():set_title(line)
+    end
+  end),
+}
 for _, key in ipairs(config.keys) do
   local side = key.mods == 'ALT' and key.key:match '^(%a+)Arrow$'
   if side == 'Left' or side == 'Right' then
     key.action = walk(side)
   elseif side then
     key.action = act.ActivatePaneDirection(side)
+  elseif key.mods == 'ALT' and key.key == 'r' then
+    key.action = rename
   end
 end
+-- What the project's agents are doing, from KALIPSO_AGENTS, which counts its Terminal tabs that
+-- wait on an answer, work, are done and failed: an icon for the rest, ✗, ● or ✓, then a chip
+-- counting those that wait, ?2 for two. Returns them as format items, and their width.
+local function agents(value)
+  local blocked, working, done, failed = (value or ''):match '^(%d+) (%d+) (%d+) (%d+)$'
+  if not blocked then
+    return {}, 0
+  end
+  local items, width = {}, 0
+  if tonumber(failed) > 0 then
+    items = { { Foreground = { AnsiColor = 'Red' } }, { Text = '✗ ' } }
+  elseif tonumber(working) > 0 then
+    items = { { Text = '● ' } }
+  elseif tonumber(done) > 0 then
+    items = { { Foreground = { AnsiColor = 'Lime' } }, { Text = '✓ ' } }
+  end
+  if #items > 0 then
+    width = 2
+  end
+  if tonumber(blocked) > 0 then
+    local chip = ' ?' .. blocked .. ' '
+    table.insert(items, { Background = { AnsiColor = 'Yellow' } })
+    table.insert(items, { Foreground = { AnsiColor = 'Black' } })
+    table.insert(items, { Attribute = { Intensity = 'Bold' } })
+    table.insert(items, { Text = chip })
+    width = width + #chip
+  end
+  return items, width
+end
+
 -- A tab with kalipso-cli in it is named after its project, which kalipso-cli makes its title,
--- even while a split beside it has the focus.
+-- even while a split beside it has the focus, and shows what its agents are doing. A name given
+-- with Alt+R goes before the project's.
 wezterm.on('format-tab-title', function(tab, _, _, _, _, max_width)
   for _, pane in ipairs(tab.panes) do
     if pane.user_vars.KALIPSO == '1' then
-      local title = string.format(' %d: %s ', tab.tab_index + 1, pane.title)
-      return wezterm.truncate_right(title, max_width)
+      local marks, width = agents(pane.user_vars.KALIPSO_AGENTS)
+      local name = tab.tab_title ~= '' and tab.tab_title or pane.title
+      local title = string.format(' %d: %s ', tab.tab_index + 1, name)
+      table.insert(marks, 1, { Text = wezterm.truncate_right(title, math.max(max_width - width, 1)) })
+      return marks
     end
   end
 end)

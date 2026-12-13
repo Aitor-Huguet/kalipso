@@ -9,7 +9,8 @@ cargo run --release -- path/to/project   # as users get it
 tests/run.sh                             # every test suite
 ```
 
-You need Rust 1.89 or newer. The e2e tests also need `tmux`, and the website Node 24.
+You need Rust 1.89 or newer. The e2e tests also need `tmux`, `vim` and `python3`, and the website
+Node 24.
 
 ## Layout
 
@@ -41,6 +42,7 @@ You need Rust 1.89 or newer. The e2e tests also need `tmux`, and the website Nod
 | `changes` | The Changes and History tabs' actions: commits, pull requests, reviews, cherry-picks, comparisons |
 | `graph` | The History tab's branch graph |
 | `term` | The Terminal pane: pseudo-terminals, VT emulation, tabs, the Alt+T menu, scroll mode |
+| `shell` | The git branch after the directory in a Terminal tab's zsh or bash prompt (startup files in `src/shell/`) |
 | `claude` | The coding agents' table, and starting Claude Code and the others |
 | `ide` | Claude Code's IDE protocol: the lock file, the local WebSocket and its MCP tools |
 | `skills` | Each coding agent's skills, for the Skills popover |
@@ -100,7 +102,8 @@ You need Rust 1.89 or newer. The e2e tests also need `tmux`, and the website Nod
 ### Add a language server
 
 Add it to `SERVERS` in `src/lsp.rs`, with its command and the file extensions it takes, and to the
-table in `docs/language-servers.md`.
+table in `docs/language-servers.md`. A unit test checks that the page names every server's program
+and extensions.
 
 ### Things that must agree
 
@@ -130,6 +133,11 @@ tests/install/install.ps1           # Windows only: drives install.ps1 against t
 A module's unit tests live in `tests/unit/<module>.rs` and are compiled as that module's `tests`
 child (`#[cfg(test)] #[path = "../tests/unit/<module>.rs"] mod tests;`), so they reach its private
 items. Cargo doesn't build them as test targets of their own.
+
+A unit test that needs files gets a fresh folder from `crate::test_support::dir("<module>-<name>")`
+(`tests/unit/support.rs`), with a name no other test uses. The folders are in one
+`kalipso-tests-<pid>` folder in the temp folder, which goes when the run ends, so tests don't clean up
+after themselves. Each `App` a test makes gets its own `config.json` there too, never yours.
 
 All of these run in CI on Linux, with `cargo fmt --check` and `cargo clippy -- -D warnings`; the
 unit and integration tests also run on macOS, and the desktop bundle on every platform.
