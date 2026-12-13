@@ -26,7 +26,7 @@ then asks you to log in.
 Alt+→  The next tab: past a pane's last tab, the next pane's first
 Alt+←  The previous tab: past a pane's first tab, the previous pane's last
 Alt+1  The focused pane's first tab. Alt+2 its second, and so on: up to Alt+9, or Alt+4 in the Kalipso window
-Alt+Z  Zoom the focused pane to the whole screen, and back
+Alt+Z  Zoom the focused pane to the whole window, and back
 ```
 
 The tabs go round in a row: Files, Changes and History, then the files open in the editor, then the

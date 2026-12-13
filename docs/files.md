@@ -4,7 +4,7 @@ The left-hand pane, **1 Files**, has three tabs: **Files**, the project's tree, 
 **History**, its git. This page is about the tree; the other two are in [Git](git.md).
 
 Switch tabs with Shift+←/→, Tab / Shift+Tab, Alt+1…3, Alt+PgUp / Alt+PgDn or a click. Ctrl+B hides
-the pane and shows it again, and Alt+Z gives it the whole screen.
+the pane and shows it again, and Alt+Z gives it the whole window.
 
 ## Keys
 

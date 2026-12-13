@@ -20,7 +20,7 @@ These work in every pane, including inside the Terminal pane's agents and shells
 | Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus |
 | Alt+Home / Alt+End | The first tab, in the Files pane / the last tab, in the Terminal pane |
 | Alt+Shift+← / Alt+Shift+→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split it instead |
-| Alt+Z | Zoom the focused pane to full screen, and back |
+| Alt+Z | Zoom the focused pane to the whole window, and back |
 | Alt+O | Open another folder: back to the welcome. The footer's **Project** popover has more ways |
 | F1 | Every command, with its keys |
 | Ctrl+Q | Quit. Asks first when files are unsaved or tabs are open. In the Kalipso window with other tabs, asks whether to quit this tab or all of them |
