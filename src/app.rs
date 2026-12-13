@@ -2235,6 +2235,10 @@ impl App {
         }
         if self.left == 0 {
             let hidden = self.files.show_hidden;
+            // The tree follows the disk by itself; R is the backup, and brings the git marks too.
+            if key.code == KeyCode::Char('R') {
+                self.check_git();
+            }
             let cmd = self.files.on_key(key);
             if self.files.show_hidden != hidden {
                 self.save_setting("show_hidden", json!(self.files.show_hidden));
@@ -2737,6 +2741,7 @@ impl App {
                 ("N Folder", Char('N')),
                 ("F2 Rename", KeyCode::F(2)),
                 ("Del Delete", KeyCode::Delete),
+                ("R Refresh", Char('R')),
             ]
         } else if self.left == HISTORY {
             &[

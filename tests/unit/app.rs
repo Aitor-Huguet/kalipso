@@ -2859,6 +2859,15 @@ fn the_files_tab_has_buttons_and_a_click_below_the_rows_makes_new_files_at_the_r
     type_text(&mut app, "top.txt");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(dir.join("top.txt").is_file());
+
+    // Refresh shows what another program made, without waiting for the once-a-second check.
+    app.files_width = 0.5; // Room for every button.
+    screen_text(&mut app); // Settles the reveal of top.txt, which rebuilds the tree.
+    fs::write(dir.join("agent.txt"), "").unwrap();
+    assert!(!screen_text(&mut app).contains("agent.txt"));
+    let button = find_on_screen(&mut app, " Refresh ");
+    click(&mut app, button);
+    assert!(screen_text(&mut app).contains("agent.txt"));
 }
 
 /// The app with `a.rs` open in the editor, holding `text`.
