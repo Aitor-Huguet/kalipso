@@ -71,7 +71,6 @@ fn claude_proposes_a_change_and_the_user_accepts_or_rejects_it() {
     let input = json!({"old_file_path": pipe, "new_file_path": pipe, "new_file_contents": "x\n"});
     app.open_diff(1, json!({}), &input);
     assert_eq!(app.editor.doc().unwrap().title(), "pipe (proposed)");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -115,10 +114,7 @@ fn app_in(name: &str) -> (App, PathBuf) {
 
 /// An app in a fresh folder, with the events its background work sends.
 fn app_with_events(name: &str) -> (App, PathBuf, mpsc::Receiver<Event>) {
-    let dir = std::env::temp_dir().join(format!("kalipso-app-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let dir = dir.canonicalize().unwrap();
+    let dir = crate::test_support::dir(&format!("app-{name}"));
     let (tx, rx) = mpsc::sync_channel(8);
     (App::new(dir.clone(), tx), dir, rx)
 }
@@ -157,7 +153,6 @@ fn new_file_prompt_creates_and_opens_it_then_save_writes_to_disk() {
     type_text(&mut app, "hi");
     press(&mut app, KeyCode::Char('s'), KeyModifiers::CONTROL);
     assert_eq!(fs::read_to_string(dir.join("sub/hello.txt")).unwrap(), "hi");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -183,7 +178,6 @@ fn new_file_and_rename_refuse_to_overwrite_or_escape() {
     type_text(&mut app, "../escaped.txt");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(!dir.parent().unwrap().join("escaped.txt").exists());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -215,12 +209,11 @@ fn rename_moves_the_open_buffer_and_delete_needs_confirmation() {
     );
     type_text(&mut app, "dy");
     assert!(!dir.join("new.txt").exists());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn quit_and_close_ask_only_when_there_are_unsaved_changes() {
-    let (mut app, dir) = app_in("quit");
+    let (mut app, _) = app_in("quit");
     app.set_focus(Focus::Editor);
     press(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
     press(&mut app, KeyCode::Char('w'), KeyModifiers::ALT);
@@ -243,12 +236,11 @@ fn quit_and_close_ask_only_when_there_are_unsaved_changes() {
     press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     type_text(&mut app, "y");
     assert!(app.should_quit);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn updates_are_offered_when_idle_with_nothing_unsaved_and_reopen_once_installed() {
-    let (mut app, dir) = app_in("update");
+    let (mut app, _) = app_in("update");
     let idle = |app: &mut App| (0..OFFER_UPDATE_WHEN_IDLE).for_each(|_| app.handle(Event::Tick));
     app.handle(Event::Update("v9.0.0".into()));
     app.set_focus(Focus::Editor);
@@ -291,7 +283,6 @@ fn updates_are_offered_when_idle_with_nothing_unsaved_and_reopen_once_installed(
         app.should_quit && app.reopen == Some(false),
         "no Claude to continue"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -811,8 +802,6 @@ fn the_footer_fits_every_width_and_its_items_line_up_with_their_text() {
     }
     let footer = row_text(&render(&mut app, 260, 10), 9);
     assert!(footer.ends_with("  update v9.9.9 ▴ "), "{footer}");
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -924,8 +913,6 @@ fn the_footer_shows_the_project_and_the_theme_popover_tries_colors_out() {
         app.to_terminal
             .ends_with(&theme::sequence(theme::OWN).unwrap())
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 fn popover_open(app: &App) -> Option<Popover> {
@@ -1011,7 +998,6 @@ fn popovers_run_commands_change_settings_and_close_on_a_click_outside() {
     app.apply_setting(AUTO_UPDATE);
     assert!(update::ENABLED.load(std::sync::atomic::Ordering::Relaxed));
     drop((app, again));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -1313,7 +1299,6 @@ fn project_search_opens_the_match_with_it_selected() {
     app.handle(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap());
     assert!(app.modal.is_none());
     assert_eq!(app.message.as_deref(), Some("No matches for zzzzz."));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -1399,8 +1384,6 @@ fn git_state_reaches_the_tree_and_the_gutter() {
         !text.contains("a.txt M"),
         "marks clear if the repository goes away"
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -1465,7 +1448,6 @@ fn open_files_and_tabs_are_saved_as_they_change_and_reopened() {
     again.claude.close_tab();
     again.handle(Event::Tick);
     assert_eq!(read()["tabs"].as_array().unwrap().len(), 2);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -1507,8 +1489,6 @@ fn actions_that_dont_fit_their_row_wait_behind_its_ellipsis() {
     assert_eq!(items, &[UNCOMMITTED], "no commits yet, so no branches");
     screen_text(&mut app);
     assert_eq!(app.modal_area.y, y + 1);
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -1550,12 +1530,11 @@ fn buttons_open_their_popups_beside_them_and_keys_do_the_same() {
     let find = app.anchor.expect("by the Find button");
     screen_text(&mut app);
     assert_eq!(app.modal_area.bottom(), find.y, "right above the footer");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn popups_are_solid_so_the_panes_behind_do_not_show_through() {
-    let (mut app, dir) = app_in("solid");
+    let (mut app, _) = app_in("solid");
     app.modal = Some(Modal::input("Search project", "", Then::SearchProject));
     let mut terminal = Terminal::new(TestBackend::new(140, 40)).unwrap();
     terminal.draw(|frame| app.draw(frame)).unwrap();
@@ -1586,7 +1565,6 @@ fn popups_are_solid_so_the_panes_behind_do_not_show_through() {
     terminal.draw(|frame| app.draw(frame)).unwrap();
     let buffer = terminal.backend().buffer();
     assert!(!buffer[(0, 0)].modifier.contains(Modifier::DIM));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 fn screen_text(app: &mut App) -> String {
@@ -1741,8 +1719,6 @@ fn the_changes_tab_picks_files_compares_branches_and_runs_git_actions_once_confi
         (2, 1),
         "next to the tab the pane started with"
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -1852,8 +1828,6 @@ fn the_history_tab_finds_tags_resets_and_branches_once_confirmed() {
     pump(&mut app, &rx, |app| !app.history_running);
     assert_eq!(app.history_commits.len(), 1, "only the current branch");
     assert!(screen_text(&mut app).contains("Only "));
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2019,8 +1993,6 @@ fn changes_and_history_tabs_open_read_only_diffs() {
     app.set_focus(Focus::Files);
     press(&mut app, KeyCode::PageDown, KeyModifiers::ALT);
     assert_eq!(app.left, 0, "tabs wrap around");
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 fn server_rig(name: &str) -> (App, PathBuf, std::sync::mpsc::Receiver<Event>, PathBuf) {
@@ -2126,8 +2098,6 @@ fn language_servers_never_start_until_the_user_says_so_and_it_is_remembered() {
     );
     assert!(!elsewhere.trusts("rust-analyzer"));
     drop(rx);
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2206,8 +2176,6 @@ fn a_trusted_server_starts_by_itself_and_reports_problems_and_saves() {
             .any(|line| line.contains("\"id\":900") || line.contains("\"id\": 900")),
         "the server's own request got an answer"
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2263,8 +2231,6 @@ fn go_to_definition_converts_columns_and_shift_f12_comes_back() {
         Some(path.as_path()),
         "back across files"
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2302,8 +2268,6 @@ fn no_definition_says_when_the_server_is_still_loading() {
     pump(&mut app, &rx, |app| {
         app.message.as_deref() == Some("No definition found.")
     });
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2344,8 +2308,6 @@ fn a_late_definition_answer_does_not_pull_the_user_away() {
     app.editor.doc().unwrap().buf.undo();
     asked(&mut app);
     pump(&mut app, &rx, |app| app.editor.docs[0].buf.cursor.line == 0);
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2366,8 +2328,6 @@ fn a_server_that_cannot_launch_reports_it_once() {
     assert_eq!(app.message, None, "not repeated every second");
     assert!(app.servers.has_failed(0));
     drop(rx);
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2392,8 +2352,6 @@ fn a_server_that_dies_explains_why_and_does_not_restart_in_a_loop() {
 
     press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
     assert!(app.modal.is_some(), "asking explicitly can try again");
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2414,7 +2372,6 @@ fn language_servers_do_not_get_api_keys_and_die_with_the_app() {
     drop(app);
     let alive = std::path::Path::new("/proc").join(pid.to_string()).exists();
     assert!(!alive, "the server must not outlive the app");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2428,7 +2385,6 @@ fn files_with_no_server_explain_what_to_install() {
         Some("No language server is known for this kind of file.")
     );
     assert!(app.modal.is_none());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2491,7 +2447,6 @@ fn ctrl_p_finds_a_file_and_stays_out_of_claudes_way() {
         app.files.rows[app.files.selected].name, "needle.rs",
         "the tree reveals it"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2572,8 +2527,6 @@ fn dragging_a_border_between_panes_resizes_them() {
     let saved = saved_widths(&serde_json::from_str(&saved).unwrap());
     assert_eq!(saved, (app.files_width, app.claude_width));
     assert_eq!(saved_widths(&json!({"panes": {"files": 7}})), (0.18, 0.4));
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2747,8 +2700,6 @@ fn drawing_never_panics_at_any_terminal_size() {
         app.open_popover(kind);
         draw_all(&mut app);
     }
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2803,7 +2754,6 @@ fn a_right_click_opens_the_files_menu_whose_rows_act_on_that_row() {
     );
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     assert!(app.modal.is_none());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2842,7 +2792,6 @@ fn copy_cut_paste_and_duplicate_and_open_files_follow_a_move() {
     type_text(&mut app, "D");
     wait_for_copy(&mut app, &events);
     assert!(dir.join("sub/a copy.txt").is_file());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2861,7 +2810,6 @@ fn dragging_a_file_onto_a_folder_asks_then_moves_it() {
     );
     type_text(&mut app, "y");
     assert!(dir.join("sub/a.txt").is_file() && !dir.join("a.txt").exists());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -2881,7 +2829,6 @@ fn the_files_tab_has_buttons_and_a_click_below_the_rows_makes_new_files_at_the_r
     type_text(&mut app, "top.txt");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(dir.join("top.txt").is_file());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 /// The app with `a.rs` open in the editor, holding `text`.
@@ -2895,7 +2842,7 @@ fn app_editing(name: &str, text: &str) -> (App, PathBuf) {
 
 #[test]
 fn ctrl_k_asks_about_the_selection_and_esc_puts_it_away() {
-    let (mut app, dir) = app_editing("ask", "fn main() {\n    let x = 1;\n}\n");
+    let (mut app, _) = app_editing("ask", "fn main() {\n    let x = 1;\n}\n");
     press(&mut app, KeyCode::Down, KeyModifiers::NONE);
     press(&mut app, KeyCode::End, KeyModifiers::SHIFT);
     press(&mut app, KeyCode::Char('k'), KeyModifiers::CONTROL);
@@ -2932,12 +2879,11 @@ fn ctrl_k_asks_about_the_selection_and_esc_puts_it_away() {
         app.editor.docs[0].buf.text(),
         "fn main() {\n    let x = 1;\n}\n"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn ctrl_k_on_a_problem_offers_to_fix_it_and_applies_the_edit() {
-    let (mut app, dir) = app_editing("fix", "fn main() {\n    let x = 1\n}\n");
+    let (mut app, _) = app_editing("fix", "fn main() {\n    let x = 1\n}\n");
     let path = app.editor.docs[0].path.clone().unwrap();
     app.editor.diagnostics.insert(
         path,
@@ -2963,12 +2909,11 @@ fn ctrl_k_on_a_problem_offers_to_fix_it_and_applies_the_edit() {
     assert_eq!(buf.text(), "fn main() {\n    let x = 1;\n}\n");
     assert_eq!(buf.selected_text().as_deref(), Some("    let x = 1;"));
     assert!(app.message.as_deref().unwrap().contains("Ctrl+Z"));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn an_edit_is_not_applied_once_the_file_has_changed() {
-    let (mut app, dir) = app_editing("stale-edit", "one\n");
+    let (mut app, _) = app_editing("stale-edit", "one\n");
     press(&mut app, KeyCode::Char('k'), KeyModifiers::CONTROL);
     press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     type_text(&mut app, "two");
@@ -2979,12 +2924,11 @@ fn an_edit_is_not_applied_once_the_file_has_changed() {
     let ask = app.ask.as_ref().expect("still open, with the code as text");
     assert!(ask.turns[0].answer.contains("wasn't applied"));
     assert_eq!(app.editor.docs[0].buf.text(), "zero one\n");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn suggestions_are_asked_for_only_when_turned_on_and_shown_where_asked() {
-    let (mut app, dir) = app_editing("suggest", "");
+    let (mut app, _) = app_editing("suggest", "");
     type_text(&mut app, "fn ma");
     assert!(app.asked_ghost.is_none(), "off by default");
     app.ai_complete = true;
@@ -2998,15 +2942,12 @@ fn suggestions_are_asked_for_only_when_turned_on_and_shown_where_asked() {
     assert_eq!(app.editor.ghost_here(), Some("n() {}"));
     press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     assert_eq!(app.editor.docs[0].buf.text(), "fn main() {}");
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 /// An app in `dir/proj`, so new projects and clones go in `dir`, with its events.
 fn project_app(name: &str) -> (App, PathBuf, mpsc::Receiver<Event>) {
-    let dir = std::env::temp_dir().join(format!("kalipso-project-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir = crate::test_support::dir(&format!("project-{name}"));
     fs::create_dir_all(dir.join("proj")).unwrap();
-    let dir = dir.canonicalize().unwrap();
     let (tx, rx) = mpsc::sync_channel(64);
     (App::new(dir.join("proj"), tx), dir, rx)
 }
@@ -3086,8 +3027,6 @@ fn the_project_popover_switches_to_a_recent_project_or_where_its_shell_went() {
     project_choose(&mut app, SHELL);
     type_text(&mut app, "exit\r");
     pump(&mut app, &rx, |app| app.modal.is_none());
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -3148,8 +3087,6 @@ fn new_projects_and_clones_go_next_to_this_one_and_open() {
             .as_ref()
             .is_some_and(|m| m.contains("already there"))
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -3174,8 +3111,6 @@ fn run_a_task_types_it_into_a_new_terminal_tab() {
         Tab::Run(term) => term.contents().contains("make hello"),
         Tab::Menu { .. } => false,
     });
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -3338,6 +3273,4 @@ fn a_double_click_renames_a_tab_and_a_tab_dropped_on_another_takes_its_place() {
         Some("terminal"),
         "back to its own"
     );
-    drop(app);
-    fs::remove_dir_all(&dir).unwrap();
 }

@@ -7,14 +7,12 @@ use super::*;
 
 #[test]
 fn recent_lists_existing_projects_last_worked_in_first() {
-    let dir = std::env::temp_dir().join(format!("kalipso-session-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir = crate::test_support::dir("session");
     let sessions = dir.join("sessions");
     fs::create_dir_all(&sessions).unwrap();
     for name in ["old", "new"] {
         fs::create_dir_all(dir.join(name)).unwrap();
     }
-    let dir = dir.canonicalize().unwrap();
     let home = std::env::var("HOME").unwrap();
     let now = SystemTime::now();
     // Saved most recently first, so only the times can put them in order.
@@ -37,7 +35,6 @@ fn recent_lists_existing_projects_last_worked_in_first() {
     assert!(nowhere(Path::new("/")));
     assert!(nowhere(&Path::new(&home).canonicalize().unwrap()));
     assert!(!nowhere(&dir));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

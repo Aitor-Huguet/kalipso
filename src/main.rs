@@ -25,6 +25,10 @@ mod ui;
 mod update;
 mod welcome;
 
+#[cfg(test)]
+#[path = "../tests/unit/support.rs"]
+mod test_support;
+
 use std::io::{self, IsTerminal, stdout};
 use std::path::PathBuf;
 use std::process::ExitCode;

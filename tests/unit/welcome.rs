@@ -4,10 +4,7 @@
 use super::*;
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-welcome-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
+    crate::test_support::dir(&format!("welcome-{name}"))
 }
 
 #[test]
@@ -63,7 +60,6 @@ fn it_finds_repositories_but_not_hidden_nested_or_deep_ones() {
     find_repos(&home, DEPTH, &mut found);
     found.sort();
     assert_eq!(found, [home.join("a/b/c"), home.join("code/app")]);
-    fs::remove_dir_all(&home).unwrap();
 }
 
 #[test]
@@ -96,7 +92,6 @@ fn typing_filters_projects_or_completes_a_path() {
     let absolute = format!("{}/no", home.display());
     assert_eq!(folders(&absolute), [(home.join("notes"), "git")]);
     assert!(folders("~/nothing/").is_empty());
-    fs::remove_dir_all(&home).unwrap();
 }
 
 #[test]
@@ -131,7 +126,6 @@ fn keys_move_past_headings_and_tab_completes_the_folder() {
         Break(Some(Choice::Folder(home.join("code/app")))),
         "Enter opens the folder itself"
     );
-    fs::remove_dir_all(&home).unwrap();
 }
 
 #[test]

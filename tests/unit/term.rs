@@ -96,9 +96,7 @@ fn a_click_on_install_runs_the_installer() {
         args: &[],
         resume: &[],
     };
-    let home = std::env::temp_dir().join(format!("kalipso-install-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&home);
-    std::fs::create_dir_all(&home).unwrap();
+    let home = crate::test_support::dir("term-install");
     let env = [("HOME", home.to_str().unwrap()), ("PATH", "/usr/bin:/bin")]
         .map(|(key, value)| (key.to_owned(), value.to_owned()));
     let command = crate::claude::agent(&FAKE, &home, &env, false);
@@ -134,7 +132,6 @@ fn a_click_on_install_runs_the_installer() {
     let runs = |term: &Term| term.contents().contains("fake agent 42");
     assert!(read_until(&mut term, &runs), "{}", term.contents());
     assert!(!asks(&term), "the question is over");
-    std::fs::remove_dir_all(&home).unwrap();
 }
 
 /// Spawns the real shell and reads until `wanted` is on screen.

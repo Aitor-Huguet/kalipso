@@ -6,10 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 fn repo(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-changes-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let dir = dir.canonicalize().unwrap();
+    let dir = crate::test_support::dir(&format!("changes-{name}"));
     sh(&dir, &["init", "-q", "-b", "main"]);
     sh(&dir, &["config", "user.name", "t"]);
     sh(&dir, &["config", "user.email", "t@example.com"]);
@@ -128,7 +125,6 @@ fn commits_take_only_their_files_and_keep_renames_whole() {
         left_out: vec![],
     };
     assert!(commit(&dir, &bad).is_err());
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -174,7 +170,6 @@ fn cherry_picks_and_files_come_from_another_branch() {
             .unwrap_err()
             .contains("conflicts")
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -247,5 +242,4 @@ fn history_actions_tag_revert_reset_branch_and_switch() {
     assert!(reset(&dir, &one, "--keep").is_err());
     assert!(switch(&dir, "--orphan").is_err());
     assert!(switch(&dir, "HEAD@{1} (detached)").is_err());
-    fs::remove_dir_all(&dir).unwrap();
 }

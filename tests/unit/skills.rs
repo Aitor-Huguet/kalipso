@@ -6,8 +6,7 @@ use crate::term::Kind;
 
 /// A fresh HOME (with Claude Code's folder in it) and project, under the temp folder.
 fn dirs(name: &str) -> (Dirs, PathBuf) {
-    let top = std::env::temp_dir().join(format!("kalipso-skills-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&top);
+    let top = crate::test_support::dir(&format!("skills-{name}"));
     let home = top.join("home");
     let dirs = Dirs {
         claude: home.join(".claude"),
@@ -136,12 +135,11 @@ fn finds_each_agents_skills_and_which_are_off() {
         ["claude", "codex", "goose"],
         "and those in a tab"
     );
-    fs::remove_dir_all(top).unwrap();
 }
 
 #[test]
 fn turns_a_skill_off_and_on_in_each_agents_own_config() {
-    let (dirs, top) = dirs("switch");
+    let (dirs, _) = dirs("switch");
     let round_trip = |program: &str, file: &Path, original: &str, check: &dyn Fn(&str)| {
         write(file, original);
         set(spec(program), &dirs, "x", false).unwrap();
@@ -212,12 +210,11 @@ fn turns_a_skill_off_and_on_in_each_agents_own_config() {
         set(spec("cursor-agent"), &dirs, "x", false).is_err(),
         "no switch"
     );
-    fs::remove_dir_all(top).unwrap();
 }
 
 #[test]
 fn reads_the_skills_a_conversation_called() {
-    let (dirs, top) = dirs("used");
+    let (dirs, _) = dirs("used");
     let transcript = dirs.root.join("chat.jsonl");
     let lines = [
         r#"{"type":"user","message":{"content":"<command-name>/ponytail:ponytail</command-name>"}}"#,
@@ -229,7 +226,6 @@ fn reads_the_skills_a_conversation_called() {
     assert_eq!(used.len(), 2, "{used:?}");
     assert!(named(&used, "ponytail:ponytail") && named(&used, "x:solana-dev"));
     assert!(!named(&used, "simplify"));
-    fs::remove_dir_all(top).unwrap();
 }
 
 #[test]

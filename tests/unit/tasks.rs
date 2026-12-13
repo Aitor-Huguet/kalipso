@@ -5,9 +5,7 @@ use super::*;
 
 #[test]
 fn it_finds_scripts_with_the_lockfile_runner_cargo_and_make_targets() {
-    let dir = std::env::temp_dir().join(format!("kalipso-tasks-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::dir("tasks");
     assert!(find(&dir).is_empty());
 
     let package = r#"{"scripts": {"dev": "vite", "build": "vite build"}}"#;
@@ -29,5 +27,4 @@ fn it_finds_scripts_with_the_lockfile_runner_cargo_and_make_targets() {
             "make app-test",
         ]
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
