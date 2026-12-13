@@ -153,5 +153,4 @@ fn in_the_window_a_row_and_ctrl_t_open_a_terminal() {
     ));
     welcome.step(-1);
     assert_eq!(welcome.handle(ctrl_t), Break(Some(Choice::Terminal)));
-    fs::remove_dir_all(&home).unwrap();
 }

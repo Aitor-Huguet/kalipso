@@ -39,9 +39,7 @@ fn recent_lists_existing_projects_last_worked_in_first() {
 
 #[test]
 fn other_tabs_are_the_window_record_but_this_pane() {
-    let dir = std::env::temp_dir().join(format!("kalipso-window-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::dir("session-window");
     let config = dir.join("config.json");
     assert!(other_tabs(&config, 1).is_empty(), "no record yet");
     fs::write(window_file(&config), "[").unwrap();
@@ -65,5 +63,4 @@ fn other_tabs_are_the_window_record_but_this_pane() {
         3,
         "a pane it hasn't recorded yet"
     );
-    fs::remove_dir_all(&dir).unwrap();
 }
