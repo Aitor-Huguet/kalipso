@@ -1,0 +1,10 @@
+{
+  "duration": 78,
+  "chapters": {
+    "find-a-file": 0.1,
+    "search-the-project": 5.7,
+    "jump-to-definitions": 15.1,
+    "read-markdown-and-svg": 44.2,
+    "look-at-pictures": 67.3
+  }
+}

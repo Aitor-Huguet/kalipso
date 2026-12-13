@@ -18,6 +18,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
 const DOCS = join(REPO, 'docs');
 const OUT = join(HERE, 'dist');
+/** The tutorials' videos, which record.ts makes. */
+const VIDEOS = join(HERE, 'videos');
 const read = (path: string) => readFileSync(join(REPO, path), 'utf8');
 
 /** Docs in the order the Files pane lists them; other docs/*.md follow alphabetically. */
@@ -288,16 +290,19 @@ function render(page: Page, source: string) {
 /** Sections of every page, for the search box and the docs shell's grep. */
 function searchIndex(pages: Page[]) {
   return pages.flatMap((p) =>
-    p.html.split(/(?=<h[1-3] id=")/).map((chunk) => {
-      const [, id = '', head = ''] = chunk.match(/^<h[1-3] id="([^"]+)">([\s\S]*?)<\/h[1-3]>/) ?? [];
-      return {
-        p: p.title,
-        h: decode(head).replace(/^#+ /, '') || p.title,
-        u: p.url + (id && head !== p.title ? `#${id}` : ''),
-        // Cells and items end with a space, so their words don't run together.
-        x: decode(chunk.replace(/^<h[1-3][\s\S]*?<\/h[1-3]>/, '').replace(/<\/(td|th|li|p|tr)>/g, ' ')).replace(/\s+/g, ' ').trim(),
-      };
-    }),
+    p.html
+      .replace(/<figure class="video">[\s\S]*?<\/figure>|<button class="at"[^>]*>[^<]*<\/button>/g, '')
+      .split(/(?=<h[1-3] id=")/)
+      .map((chunk) => {
+        const [, id = '', head = ''] = chunk.match(/^<h[1-3] id="([^"]+)">([\s\S]*?)<\/h[1-3]>/) ?? [];
+        return {
+          p: p.title,
+          h: decode(head).replace(/^#+ /, '') || p.title,
+          u: p.url + (id && head !== p.title ? `#${id}` : ''),
+          // Cells and items end with a space, so their words don't run together.
+          x: decode(chunk.replace(/^<h[1-3][\s\S]*?<\/h[1-3]>/, '').replace(/<\/(td|th|li|p|tr)>/g, ' ')).replace(/\s+/g, ' ').trim(),
+        };
+      }),
   );
 }
 
@@ -333,11 +338,76 @@ function pages(): Page[] {
   const all = [...docs, index, ...tutorials];
   for (const p of all) if (p.src) byMd.set(p.src, p);
   for (const p of all) if (p.src) render(p, p.html);
-  index.html = `<h1 id="tutorials">Tutorials</h1>
-<p>Short, hands-on walks through kalipso-cli. Each one is a list of real keys to press, so keep a project open beside it.</p>
-<ol class="cards">${tutorials.map((t, i) => `<li><a href="../${t.url}"><b>${String(i + 1).padStart(2, '0')}</b><span><strong>${icon(TUTORIAL_ICONS[t.url.split('/')[1]] ?? 'book')}${esc(t.title)}</strong>${esc(t.summary)}</span></a></li>`).join('')}</ol>`;
-  index.outline = [{ level: 1, id: 'tutorials', head: 'Tutorials' }];
+  for (const t of tutorials) addVideo(t);
+  [index.html, index.outline] = tutorialsIndex(tutorials);
   return all;
+}
+
+// ---- Videos ----
+
+/** What record.ts wrote next to each video: its length, and when each heading's part starts. */
+type Video = { duration: number; chapters: Record<string, number> };
+const videoOf = (name: string): Video | undefined => {
+  const file = join(VIDEOS, `${name}.json`);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+};
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const heading = (id: string, text: string) => `<h2 id="${id}"><a class="hash" href="#${id}" aria-hidden="true">##</a> ${text}</h2>\n`;
+
+/** The real Kalipso window at work, with a button for each chapter. */
+function player(name: string, root: string, v: Video, title: string, heads = new Map<string, string>()) {
+  const chapters = Object.entries(v.chapters)
+    .map(([id, t]) => `<li><button data-t="${t}"><time>${mmss(t)}</time>${esc(heads.get(id) ?? id)}</button></li>`)
+    .join('');
+  return `<figure class="video">
+<video src="${root}videos/${name}.mp4" poster="${root}videos/${name}.webp" width="1600" height="900" controls playsinline preload="none" aria-label="${esc(title)}, a ${mmss(v.duration)} video of the Kalipso window"></video>
+<figcaption><span>${icon('terminal')}${mmss(v.duration)} of the real Kalipso window, every key captioned under it</span><button data-cmd="wide" title="Zoom the editor pane">Alt+Z wider</button></figcaption>
+${chapters && `<ol class="chapters" aria-label="Chapters">${chapters}</ol>`}
+</figure>\n`;
+}
+
+/** A tutorial's video goes after its introduction, and each heading that is a chapter gets a ▶ to it. */
+function addVideo(page: Page) {
+  const name = page.url.split('/')[1];
+  const v = videoOf(name);
+  if (!v) return;
+  const heads = new Map(page.outline.map((h) => [h.id, h.head]));
+  for (const id of Object.keys(v.chapters)) if (!heads.has(id)) missing.push(`site/videos/${name}.json → #${id}`);
+  const at = page.html.indexOf('<h2 ');
+  page.html =
+    page.html.slice(0, at) +
+    player(name, '../../', v, page.title, heads) +
+    page.html.slice(at).replace(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g, (all, id: string, inner: string) => {
+      const t = v.chapters[id];
+      return t === undefined ? all : `<h2 id="${id}">${inner}<button class="at" data-t="${t}" aria-label="Play this part, from ${mmss(t)}">▶ ${mmss(t)}</button></h2>`;
+    });
+}
+
+/** The tutorials page: the tour, then a card for each tutorial with its video's first frame. */
+function tutorialsIndex(tutorials: Page[]): [string, Page['outline']] {
+  const tour = videoOf('tour');
+  const total = tutorials.reduce((sum, t) => sum + (videoOf(t.url.split('/')[1])?.duration ?? 0), 0);
+  const cards = tutorials.map((t, i) => {
+    const name = t.url.split('/')[1];
+    const v = videoOf(name);
+    // The first few shortcuts it teaches, from its steps: Alt+→ rather than Alt, +, →, and not plain keys like Enter.
+    const caps = [...t.html.matchAll(/<span class="caps">((?:(?!<\/span>)[\s\S])*)<\/span>/g)].flatMap((m) => m[1].split('<i>then</i>'));
+    const keys = [...new Set(caps.map((c) => decode(c.replace(/<i>\+<\/i>/g, '+'))).filter((c) => /\+|^F\d/.test(c)))].slice(0, 5);
+    const thumb = v
+      ? `<span class="thumb"><img src="../videos/${name}.webp" alt="" width="1600" height="900" loading="lazy"><span class="dur">▶ ${mmss(v.duration)}</span></span>`
+      : '';
+    return `<li><a href="../${t.url}">${thumb}<span class="txt"><b>${String(i + 1).padStart(2, '0')}</b><strong>${icon(TUTORIAL_ICONS[name] ?? 'book')}${esc(t.title)}</strong><span>${esc(t.summary)}</span>${keys.length ? `<span class="learn">${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span>` : ''}</span></a></li>`;
+  });
+  const html = `<h1 id="tutorials">Tutorials</h1>
+<p>Short, hands-on walks through Kalipso${total ? `, ${Math.round(total / 60)} minutes of video in all` : ''}. Each video is the real window, with every key it presses captioned under it, and each of its chapters is a section of the text: watch one, then do it in a project of your own.</p>
+${tour ? player('tour', '../', tour, 'Kalipso in a minute') : ''}${heading('start-here', 'Start here')}<ol class="tuts">${cards.join('')}</ol>
+${heading('how-the-videos-are-made', 'How the videos are made')}<p>Each video is recorded from the real Kalipso window, on a hidden screen, by <a href="${GITHUB}/blob/main/site/record.ts">site/record.ts</a>: it opens a small demo project and presses the keys in <a href="${GITHUB}/blob/main/site/scenes.ts">site/scenes.ts</a>. Claude Code is the real one too, but its replies are scripted, so each take stays short and the same. When Kalipso changes, the videos are recorded again.</p>`;
+  const outline = [
+    { level: 1, id: 'tutorials', head: 'Tutorials' },
+    { level: 2, id: 'start-here', head: 'Start here' },
+    { level: 2, id: 'how-the-videos-are-made', head: 'How the videos are made' },
+  ];
+  return [html, outline];
 }
 
 // ---- Build ----
@@ -377,6 +447,7 @@ function build() {
   writeFileSync(join(OUT, 'search.json'), JSON.stringify(searchIndex(all)));
   writeFileSync(join(OUT, 'agents.json'), JSON.stringify(f.agents));
   for (const f of ['logo.svg', 'ratatui.svg', 'wezterm.svg']) cpSync(join(DOCS, f), join(OUT, f));
+  if (existsSync(VIDEOS)) cpSync(VIDEOS, join(OUT, 'videos'), { recursive: true, filter: (f) => !f.endsWith('.json') });
   cpSync(join(DOCS, 'screenshot.png'), join(OUT, 'og.png'));
   for (const f of ['style.css', 'nexow.png']) cpSync(join(HERE, 'src', f), join(OUT, f));
   for (const name of ['main', 'home'])
@@ -405,7 +476,7 @@ function checkLinks(written: Map<string, string>) {
   if (broken.length) throw new Error(`broken links:\n  ${broken.join('\n  ')}`);
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.xml': 'application/xml', '.txt': 'text/plain' };
 
 if (process.argv.includes('--serve')) {
   build();
@@ -429,7 +500,14 @@ if (process.argv.includes('--serve')) {
       res.writeHead(404, { 'content-type': 'text/html' }).end(readFileSync(join(OUT, '404.html')));
       return;
     }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+    const data = readFileSync(file);
+    const type = TYPES[extname(file)] ?? 'application/octet-stream';
+    // Byte ranges, which Safari needs to play a video, and every browser to seek in one.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (!range) return res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes' }).end(data);
+    const start = range[1] ? +range[1] : Math.max(0, data.length - +range[2]);
+    const end = range[1] && range[2] ? Math.min(+range[2], data.length - 1) : data.length - 1;
+    res.writeHead(206, { 'content-type': type, 'content-range': `bytes ${start}-${end}/${data.length}` }).end(data.subarray(start, end + 1));
   }).listen(8000, () => console.log('http://localhost:8000 (rebuilds on every page load)'));
 } else {
   console.log(`built ${build()} pages into ${OUT}`);

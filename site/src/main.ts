@@ -766,6 +766,24 @@ if (out && sh) {
   $('.shell')!.addEventListener('click', (e) => !(e.target as Element).closest('a') && !getSelection()?.toString() && sh.focus());
 }
 
+// ---- Tutorial videos: a chapter plays from where it starts, and the one playing is marked ----
+
+const video = $<HTMLVideoElement>('.video video');
+if (video) {
+  const chapters = $$('.chapters [data-t]');
+  document.addEventListener('click', (e) => {
+    const at = (e.target as Element).closest<HTMLElement>('[data-t]');
+    if (!at) return;
+    video.currentTime = Number(at.dataset.t);
+    void video.play();
+    video.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  video.addEventListener('timeupdate', () => {
+    const now = chapters.filter((c) => Number(c.dataset.t) <= video.currentTime + 0.3).at(-1);
+    for (const c of chapters) c.classList.toggle('on', c === now);
+  });
+}
+
 // ---- Clicks and keys ----
 
 /** What a footer button or a popover row runs. */
@@ -776,6 +794,7 @@ const CMDS: Record<string, () => void> = {
   term: () => showTerm(),
   files: () => toggleFiles(),
   zoom: () => zoom(),
+  wide: () => (focusPane(2), zoom()),
   next: () => walkTabs(1),
   prev: () => walkTabs(-1),
 };

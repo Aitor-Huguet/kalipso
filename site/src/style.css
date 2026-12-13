@@ -365,13 +365,40 @@ body.docs { height: 100dvh; overflow: hidden; padding-bottom: 0; }
 .doc .keys > li::before { content: counter(step, decimal-leading-zero); position: static; color: var(--accent); font-size: 12px; }
 .caps i { margin: 0 .35ch; font-size: .85em; }
 .caps q { color: var(--green); quotes: '"' '"'; }
-.doc .cards { list-style: none; padding: 0; display: grid; gap: 1rem; }
-.doc .cards > li::before { content: none; }
-.doc .cards a { display: grid; grid-template-columns: 5ch 1fr; gap: 1.5ch; padding: 1.1rem 1.5ch; border: 1px solid var(--line); text-decoration: none; color: var(--muted); }
-.doc .cards a:hover { border-color: var(--accent); background: none; color: var(--muted); }
-.cards b { font: italic 2.4rem/1 var(--serif); color: var(--accent); }
-.cards strong { display: flex; align-items: center; gap: 1ch; margin-bottom: .2rem; }
-.cards strong .ic { color: var(--accent); }
+/* Tutorial videos: the real window, as wide as the editor pane allows. */
+.editor > .pbody { container-type: inline-size; }
+.doc > .video { --w: min(100cqw - 6ch, 1280px); width: var(--w); margin: 2rem 0 2.4rem calc((100% - var(--w)) / 2 - 2ch); }
+.doc > .video::before { content: none; }
+.video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #090b10; border: 1px solid var(--line); }
+.video figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 2ch; margin-top: .55rem; font-size: 12.5px; color: var(--muted); }
+.video figcaption span { display: flex; align-items: center; gap: 1ch; }
+.video figcaption .ic { color: var(--accent); }
+.video figcaption button { padding: 0 1ch; border: 1px solid var(--line); }
+.video figcaption button:hover, .chapters button:hover, .doc h2 .at:hover { border-color: var(--accent); color: var(--fg); }
+.ide[data-zoom] .video figcaption button { display: none; }
+.doc .chapters { display: flex; flex-wrap: wrap; gap: .45rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.chapters button { display: flex; gap: 1ch; padding: .15rem 1.1ch; border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); text-align: left; }
+.chapters time { color: var(--accent); }
+.chapters button.on { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.chapters button.on time { color: inherit; }
+/* A heading's ▶ plays its part: after the dashed rule. */
+.doc h2 .at { order: 1; flex: none; padding: 0 .9ch; border: 1px solid var(--line); font: 400 12px/1.6 var(--mono); color: var(--muted); }
+
+/* The tutorials page: a card per tutorial, with its video's first frame. */
+.doc .tuts { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 32ch), 1fr)); gap: 1.2rem; padding: 0; }
+.doc .tuts a { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); text-decoration: none; color: var(--muted); }
+.doc .tuts a:hover { border-color: var(--accent); background: none; color: var(--muted); }
+.tuts .thumb { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+.tuts img { display: block; width: 100%; height: auto; transition: transform .4s; }
+.tuts a:hover img { transform: scale(1.04); }
+.tuts .dur { position: absolute; right: .6rem; bottom: .6rem; padding: 0 .9ch; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: 12px; }
+.tuts a:hover .dur { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.tuts .txt { display: grid; gap: .35rem; padding: 1rem 1.5ch 1.2rem; }
+.tuts b { font: italic 2.2rem/1 var(--serif); color: var(--accent); }
+.tuts strong { display: flex; align-items: center; gap: 1ch; color: var(--fg); }
+.tuts strong .ic { color: var(--accent); }
+.tuts .learn { display: flex; flex-wrap: wrap; gap: .45rem 1ch; margin-top: .45rem; }
+@media (prefers-reduced-motion: reduce) { .tuts img { transition: none; } }
 
 .pager { display: flex; justify-content: space-between; gap: 1rem; max-width: 82ch; margin: 3rem auto 1rem; padding: 0 3ch 0 7ch; }
 .pager a { flex: 1; display: flex; flex-direction: column; padding: .8rem 1.5ch; border: 1px solid var(--line); text-decoration: none; }
@@ -790,6 +817,8 @@ footer.site { width: min(1200px, calc(100% - 2rem)); margin: 0 auto; padding: 3r
   .head, .agents, .programs, .verify, .pillars { grid-template-columns: minmax(0, 1fr); }
   .doc .keys > li { grid-template-columns: 3ch 1fr; }
   .doc .keys > li > span:last-child { grid-column: 2; }
+  .doc > .video { --w: 100%; margin-left: 0; }
+  .video figcaption button { display: none; }
 }
 @media (max-width: 520px) {
   .bar .brand { font-size: 0; gap: 0; }
