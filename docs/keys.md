@@ -177,6 +177,7 @@ The desktop program adds keys of its own. The splits and tabs are also in F1, an
 | Alt+↑ / Alt+↓ | The split above or below. Alt+←/→ walk on into the splits beside Kalipso |
 | Ctrl+Shift+T | A new project tab, on the welcome |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (also Ctrl+PgDn / Ctrl+PgUp) |
+| AltGr+→ / AltGr+← | Next / previous project tab, on Linux |
 | Alt+5 … Alt+0 | Its themes |
 
 More in [Kalipso desktop](desktop.md#keys-and-themes) and the

@@ -32,8 +32,7 @@ are in [Keyboard shortcuts](keys.md). The window adds:
 | Alt+↑/↓ | The split above or below |
 | Ctrl+Shift+T | A new Kalipso in a new tab, on the welcome: another project, with its own session. The tab bar's **+** does the same, and tabs are named after their project. Also "New window" in the Project popover |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (Ctrl+PgDn / Ctrl+PgUp too) |
-
-Right Alt (AltGr) can't switch tabs: WezTerm sees AltGr+← as a plain ←.
+| AltGr+→ / AltGr+← | Next / previous project tab, on Linux. AltGr pressed alone and then → within a second and a half switches too: WezTerm never says when AltGr is let go |
 
 ## What's been tried
 
