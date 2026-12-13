@@ -207,6 +207,12 @@ function popovers(f: Facts, root: string, docs: boolean) {
   const pop = (id: string, title: string, rows: string[]) =>
     `<div class="pop" id="pop-${id}" role="menu" aria-label="${esc(title)}" hidden><b class="ptitle">${esc(title)}</b><div class="scroll">${rows.join('')}</div><b class="pfilter" hidden></b></div>`;
   const keysOf = (name: string) => f.commands.find((c) => c.name === name)?.keys ?? '';
+  /** A row for one of kalipso-cli's commands, which must still exist. */
+  const command = (name: string, attrs: string) => {
+    const c = f.commands.find((c) => c.name === name);
+    if (!c) throw new Error(`src/commands.rs has no "${name}": update its popover row in site/src/html.ts.`);
+    return row(name, c.keys, attrs);
+  };
   const t = f.text;
   /** Runs `cmd` on the docs' panes, or else opens the docs on it. */
   const here = (cmd: string, check = '') => (docs ? ` data-cmd="${cmd}"${check && ` data-check="${check}"`}` : go('docs/cli/#layout'));
@@ -216,6 +222,12 @@ function popovers(f: Facts, root: string, docs: boolean) {
       docs ? 'Keys in the docs' : 'Keys',
       KEYS.filter(([, , , onlyDocs]) => docs || !onlyDocs).map(([name, keys, cmd]) => row(name, keys, cmd ? ` data-cmd="${cmd}"` : '')),
     ),
+    project: pop('project', 'Project: kalipso', [
+      row(t.SHELL, '', go('docs/cli/#the-footer')),
+      ...['Open another folder: the welcome', 'New project tab: the welcome', 'New window: the welcome'].map((name) => command(name, go('docs/cli/#the-footer'))),
+      ...[t.NEW_PROJECT, t.CLONE, t.RUN_TASK, t.REVEAL_ROOT, t.COPY_ROOT].map((name) => row(name, '', go('docs/cli/#the-footer'))),
+      command('New terminal tab', go('docs/agents/#opening-a-session')),
+    ]),
     claude: pop('claude', 'Claude pane: model and effort are for new tabs', [
       ...f.commands.filter((c) => c.place === 'Pane(Focus::Claude)').map((c) => row(c.name, c.keys, go('docs/cli/#opening-a-session'))),
       ...f.models.map((m) => row(`Model: ${m}`, '', go('docs/cli/#many-sessions-each-its-own'), m === f.model)),

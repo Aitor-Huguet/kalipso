@@ -78,7 +78,11 @@ function facts(): Facts {
   // The footer, as kalipso-cli draws it: its buttons, and what their popovers list.
   const commandsRs = read('src/commands.rs');
   const list = commandsRs.slice(commandsRs.indexOf('pub const COMMANDS'), commandsRs.indexOf('\n];', commandsRs.indexOf('pub const COMMANDS')));
-  const commands = [...list.matchAll(/keys\(\s*"([^"]+)",\s*"([^"]*)",\s*(\w+(?:\([\w:]+\))?)/g)].map(([, name, keys, place]) => ({ name, keys, place }));
+  const commands = [
+    ...[...list.matchAll(/keys\(\s*"([^"]+)",\s*"([^"]*)",\s*(\w+(?:\([\w:]+\))?)/g)].map(([, name, keys, place]) => ({ name, keys, place })),
+    // The Kalipso window's own commands, such as a new project tab.
+    ...[...list.matchAll(/window\(\s*"([^"]+)",\s*"([^"]*)"/g)].map(([, name, keys]) => ({ name, keys, place: 'Here' })),
+  ];
   const kinds = new Map([...list.matchAll(/popover\(\s*"([^"]+)",\s*Popover::(\w+)/g)].map(([, name, kind]) => [name, kind.toLowerCase()]));
   const footer = [...(commandsRs.match(/pub const FOOTER[^=]*= \[([\s\S]*?)\];/)?.[1] ?? '').matchAll(/\("([^"]+)", "([^"]+)"\)/g)].map(
     ([, label, name]) => ({ label, pop: kinds.get(name) ?? '', name }),
@@ -99,7 +103,7 @@ function facts(): Facts {
     footer.length < 5 && 'no FOOTER in src/commands.rs',
     commands.length < 20 && `${commands.length} COMMANDS in src/commands.rs, expected 20 or more`,
     !layouts.length && 'no LAYOUTS in src/app.rs',
-    ['AI_COMPLETE', 'SHOW_FILES', 'SHOW_TERMINAL', 'SHOW_HIDDEN', 'SHOW_QUOTES', 'AUTO_UPDATE', 'ZOOM'].filter((k) => !text[k]).map((k) => `no ${k} in src/app.rs`).join(', '),
+    ['AI_COMPLETE', 'SHOW_FILES', 'SHOW_TERMINAL', 'SHOW_HIDDEN', 'SHOW_QUOTES', 'AUTO_UPDATE', 'ZOOM', 'SHELL', 'NEW_PROJECT', 'CLONE', 'RUN_TASK', 'REVEAL_ROOT', 'COPY_ROOT'].filter((k) => !text[k]).map((k) => `no ${k} in src/app.rs`).join(', '),
     (!model || !strings('MODELS').includes(model) || !strings('EFFORTS').includes(effort)) && 'unreadable MODELS, EFFORTS or DEFAULT in src/claude.rs',
     (skills.length < 5 || skills.some((s) => !s.label)) && 'unreadable SPECS in src/skills.rs',
     themes.length !== 10 && `${themes.length} themes in src/theme.rs, expected 10`,
