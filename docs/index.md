@@ -51,6 +51,9 @@ A few words the rest of these docs use:
   the branch and the version.
 - **F1:** every command, with its keys, to filter and run.
 - **The welcome:** what kalipso-cli shows when it has no project to open, and after Alt+O.
+- **Project tabs:** the Kalipso window's own tabs, one project in each, with its own kalipso-cli and
+  session. Ctrl+Shift+T opens one; tap AltGr, then ←, → or a number, to switch. See
+  [Several projects in one window](desktop.md#several-projects-in-one-window).
 - **Kalipso** and **kalipso-cli:** the desktop program, a terminal window, and the IDE that runs in
   it or in any other terminal.
 
@@ -60,6 +63,7 @@ A few words the rest of these docs use:
 |---|---|
 | Install or update either program | [Installation](installation.md) |
 | Know what the desktop program does and how to remove it | [Kalipso desktop](desktop.md) |
+| Work on several projects at once, in project tabs | [Several projects in one window](desktop.md#several-projects-in-one-window) |
 | Find your way around the panes, the footer and the themes | [Using kalipso-cli](cli.md) |
 | Edit, preview, and ask Claude about the code in front of you | [Editor](editor.md) |
 | Make, move, rename and delete files | [Files pane](files.md) |

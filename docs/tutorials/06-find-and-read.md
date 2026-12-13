@@ -66,4 +66,4 @@ pixels, and others draw them in half-height blocks.
 Everything else opens as code, highlighted in over 180 languages and file formats. More in
 [Languages, previews and images](../editor.md#languages-previews-and-images).
 
-That's the tour. **F1** lists every command, with its keys, whenever you forget one.
+Next: [Several projects in one window](07-projects-in-tabs.md).

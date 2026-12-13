@@ -16,6 +16,57 @@ It keeps its own copy of WezTerm and its config, so a WezTerm you already use is
 When kalipso-cli installs an update, it closes the window and opens a new one, from the new version,
 in the same folder. See [Updates](installation.md#updates).
 
+## Several projects in one window
+
+Each tab of the Kalipso window is a project of its own: its own kalipso-cli, with its own files,
+editor tabs, Terminal tabs and coding agents. Keep a backend and its frontend side by side, or a second
+repository one key away. The tutorial
+[Several projects in one window](tutorials/07-projects-in-tabs.md) shows it on video.
+
+### Open a project in a new tab
+
+**Ctrl+Shift+T**, the tab bar's **+**, or **New project tab** in the footer's **Project ▴** popover
+opens a new tab on the welcome: pick the project there. **New window** in the same popover opens it in a
+window of its own instead.
+
+The tab bar shows up once there are two tabs. Each tab shows its number and its project, such as
+`1: tides` and `2: harbor`.
+
+### Switch with AltGr: tap it, then the key
+
+AltGr is the Alt key to the right of the space bar. **Don't hold it down: press it and let it go,
+then press an arrow or a number** within a second and a half.
+
+```keys
+AltGr, →  The next project tab
+AltGr, ←  The previous project tab
+AltGr, 2  Project tab 2: any number from 1 to 9 picks that tab
+```
+
+Each tap readies one switch: tap AltGr again for the next one. Holding AltGr still does what it always
+did, so AltGr+2 held down still types `@`, and AltGr+1 `|`, on a Spanish keyboard.
+
+This works on Linux, with a keyboard layout that has AltGr: Spanish, German, French, UK and most
+others outside the US.
+
+### Other ways to switch
+
+| Key | Project tab |
+|---|---|
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous. Ctrl+PgDn / Ctrl+PgUp do the same |
+| Ctrl+Shift+1 … Ctrl+Shift+8 | Tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard. Where Shift and a number type a symbol, as on a Spanish one, use AltGr and the number |
+| A click on its tab | That tab |
+
+F1 has "Next project tab" and "Previous project tab" too.
+
+### Close one, and come back to it
+
+**Ctrl+Q** in a project quits its kalipso-cli, after asking if tabs are open, and its tab closes. The
+window closes with its last tab.
+
+Each project saves its own session, its open files and Terminal tabs, as it goes. Kalipso reopens the
+project you worked in last, and the others are at the top of the welcome's list, a Ctrl+Shift+T away.
+
 ## Keys and themes
 
 They are documented in the
@@ -31,10 +82,11 @@ are in [Keyboard shortcuts](keys.md). The window adds:
 | Alt+Shift+↑/↓/←/→ | Split: a terminal above, below, left or right of Kalipso, in the project's folder and Kalipso's theme. Also in F1 and the Layout popover |
 | Alt+←/→ | Kalipso's tabs, then on into the split beside it, as if its panes were more tabs. Coming back in lands on Kalipso's nearest tab |
 | Alt+↑/↓ | The split above or below |
-| Ctrl+Shift+T | A new Kalipso in a new tab, on the welcome: another project, with its own session. The tab bar's **+** does the same, and tabs are named after their project. Also "New window" in the Project popover |
+| Ctrl+Shift+T | A new project tab, on the welcome: see [Several projects in one window](#several-projects-in-one-window) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (Ctrl+PgDn / Ctrl+PgUp too) |
-| AltGr+→ / AltGr+← | Next / previous project tab, on Linux. AltGr pressed alone and then → within a second and a half switches too: WezTerm never says when AltGr is let go |
-| AltGr, then 1 … 9 | Project tab 1 to 9, on Linux: tap AltGr, let it go, then press the number within a second and a half. Held, AltGr+number still types its character, such as `|`, `@` or `#` |
+| AltGr, then → / ← | Next / previous project tab: tap AltGr (press it and let go), then the arrow. Linux, with a layout that has AltGr |
+| AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |
+| Ctrl+Shift+1 … 9 | Project tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard |
 
 ## What's been tried
 
