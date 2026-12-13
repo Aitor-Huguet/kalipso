@@ -33,7 +33,9 @@ other agent signs in its own way too. Kalipso never sees those credentials.
 Three panes: **1 Files**, **2 Editor**, **3 Terminal**. Each has tabs: Files, Changes and History on
 the left, open files in the editor, and Claude sessions, terminals and other coding agents on the right.
 A click also focuses a pane, and dragging the border between two panes resizes them. Kalipso
-remembers the sizes.
+remembers the sizes. Drag an editor or Terminal tab onto another to put it there. A double click
+on an editor tab renames its file, and on a Terminal tab names the tab, in place of its program's
+title (empty gives that back); the name is kept with the tab when the project reopens.
 
 The project's name sits in the middle of the editor's top border. Below the panes is a one-row
 footer of buttons: **Find** and **Search** run their
@@ -152,7 +154,8 @@ the Terminal pane, where those keys belong to the tab's program. Search skips gi
 | `R` | Refresh |
 
 As in VS Code, a **right-click** opens a menu with these commands, and the buttons at the top of
-the tab make files and folders, rename and delete. A click opens a file or folds a folder. Ctrl+click
+the tab make files and folders, rename and delete. A click opens a file or folds a folder, and a
+double click on a file renames it. Ctrl+click
 picks rows, and commands then act on every picked row. Most terminals keep Shift+click for their own
 text selection, so Shift+↑/↓ is the dependable way to pick a range. **Drag** rows onto a folder to
 move them there; Kalipso asks first. Moving the mouse along the tree's top or bottom edge while

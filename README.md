@@ -106,7 +106,8 @@ updates and uninstalling.
 | Ctrl+Q | Quit |
 
 Ctrl+P, Alt+F and Ctrl+B work everywhere but the Terminal pane, where those keys are the agent's.
-The mouse works too: click to focus, drag a border to resize, and click the footer's buttons. Every
+The mouse works too: click to focus, drag a border to resize, drag tabs to reorder them,
+double-click a file or a tab to rename it, and click the footer's buttons. Every
 key is in [Using kalipso-cli](docs/cli.md#global-keys). If Alt keys don't arrive, see
 [Troubleshooting](docs/troubleshooting.md).
 
