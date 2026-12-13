@@ -39,7 +39,7 @@ History shows the commits on every branch, remote branch and tag as a colored br
 branch keeps its own lane and color, `◉` marks HEAD, and names show as
 `(HEAD -> main, origin/main, tag: v1)`. When the tab is tall enough, the selected commit's full hash,
 author and email, date, parents and whole message show under the list. Reaching the bottom reads
-older commits. Alt+Z gives the pane the whole screen, which helps with a busy graph.
+older commits. Alt+Z gives the pane the whole window, which helps with a busy graph.
 
 | Key | Action |
 |---|---|

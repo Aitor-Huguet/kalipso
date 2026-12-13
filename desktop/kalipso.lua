@@ -16,8 +16,8 @@ config.enable_kitty_keyboard = true
 --   KALIPSO_THEME    the theme kalipso-cli wears, for the window's other panes, its splits, to
 --                    wear it too: the number of one of base.lua's, 0 for none, or else its
 --                    colors, background, foreground and cursor, then a gradient's from the top.
---   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next`, `previous` or `quit`
---                    (all the tabs), then a count, so asking the same again is still a change.
+--   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next`, `previous`,
+--                    `fullscreen` (Alt+Enter's) or `quit` (all the tabs), then a count, so asking the same again is still a change.
 --   KALIPSO_EDGE     `first` or `last` when Alt+← or Alt+→ would walk out of its tabs.
 --   KALIPSO_ROOT     its project's folder, and KALIPSO_UNSAVED `1` while it has unsaved files,
 --                    for the tabs the windows keep, see `remember`.
@@ -234,6 +234,13 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
     end
   elseif what == 'next' or what == 'previous' then
     window:perform_action(act.ActivateTabRelative(what == 'next' and 1 or -1), pane)
+  elseif what == 'fullscreen' then
+    -- Whatever Alt+Enter does in base.lua: fills the screen, or makes the window small again.
+    for _, key in ipairs(config.keys) do
+      if key.key == 'Enter' and key.mods == 'ALT' then
+        window:perform_action(key.action, pane)
+      end
+    end
   end
 end)
 

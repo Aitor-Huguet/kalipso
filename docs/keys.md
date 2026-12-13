@@ -20,7 +20,7 @@ These work in every pane, including inside the Terminal pane's agents and shells
 | Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus |
 | Alt+Home / Alt+End | The first tab, in the Files pane / the last tab, in the Terminal pane |
 | Alt+Shift+← / Alt+Shift+→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split it instead |
-| Alt+Z | Zoom the focused pane to full screen, and back |
+| Alt+Z | Zoom the focused pane to the whole window, and back |
 | Alt+O | Open another folder: back to the welcome. The footer's **Project** popover has more ways |
 | F1 | Every command, with its keys |
 | Ctrl+Q | Quit. Asks first when files are unsaved or tabs are open. In the Kalipso window with other tabs, asks whether to quit this tab or all of them |
@@ -171,8 +171,8 @@ In the shell that the **Project** popover's "Switch from a shell" opens, `cd` an
 
 ## The Kalipso window
 
-The desktop program adds keys of its own. The splits and tabs are also in F1, and the splits in the
-**Layout** popover.
+The desktop program adds keys of its own. The splits, tabs and full screen are also in F1, and the
+splits and full screen in the **Layout** popover.
 
 | Key | Action |
 |---|---|
@@ -184,7 +184,7 @@ The desktop program adds keys of its own. The splits and tabs are also in F1, an
 | AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |
 | Ctrl+Shift+1 … 9 | Project tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard |
 | Alt+5 … Alt+0 | Its themes |
-| Alt+Enter | Maximize the window, or restore it |
+| Alt+Enter | Full screen, and again back to the small window Kalipso opens as. Also in F1 and the **Layout** popover |
 | Alt+R | Name the tab, in place of its project; an empty name gives it back. Its number and its agents' marks stay |
 
 More in [Kalipso desktop](desktop.md#keys-and-themes) and the

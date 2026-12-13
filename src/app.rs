@@ -66,6 +66,7 @@ const SHOW_HIDDEN: &str = "Show dotfiles and ignored files";
 const AUTO_UPDATE: &str = "Check for updates every hour";
 /// The command whose row has a ✓ while zoomed.
 const ZOOM: &str = "Zoom the focused pane";
+const FULL_SCREEN: &str = "Full screen, and back to the small window";
 const SHOW_FILES: &str = "Show the Files pane";
 const SHOW_TERMINAL: &str = "Show the Terminal pane";
 /// The Layout popover's arrangements: the Files and Terminal panes' shares of the width, 0 for
@@ -828,9 +829,11 @@ impl App {
                 items.extend(LAYOUTS.map(|(name, ..)| name.to_owned()));
                 if self.in_window {
                     let splits = ["above", "below", "on the left", "on the right"];
-                    items.extend(splits.into_iter().filter_map(|side| {
-                        commands::named(&format!("Split: a terminal {side}")).map(Command::item)
-                    }));
+                    let splits = splits.map(|side| format!("Split: a terminal {side}"));
+                    let window = [FULL_SCREEN.to_owned()].into_iter().chain(splits);
+                    items.extend(
+                        window.filter_map(|name| commands::named(&name).map(Command::item)),
+                    );
                     items.extend(OPACITIES.map(|percent| match percent {
                         DEFAULT_OPACITY => format!("{OPACITY}{percent}% (default)"),
                         _ => format!("{OPACITY}{percent}%"),

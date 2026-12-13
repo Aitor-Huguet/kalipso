@@ -1198,6 +1198,36 @@ fn window_opacity_is_offered_in_the_kalipso_window_and_sent_to_it() {
 }
 
 #[test]
+fn alt_enter_s_full_screen_is_in_the_keys_and_layout_popovers_of_the_kalipso_window() {
+    let mut app = test_app();
+    let full = commands::named(FULL_SCREEN).unwrap();
+    assert_eq!(full.keys, "Alt+Enter");
+    let offers = |app: &mut App, popover| {
+        app.open_popover(popover);
+        let Some(Modal::Pick { items, .. }) = app.modal.take() else {
+            panic!("expected a popover")
+        };
+        items.contains(&full.item())
+    };
+    app.in_window = false;
+    assert!(
+        !offers(&mut app, Popover::Keys),
+        "another terminal's own key"
+    );
+    assert!(!offers(&mut app, Popover::Layout));
+    app.in_window = true;
+    assert!(offers(&mut app, Popover::Keys));
+    assert!(offers(&mut app, Popover::Layout));
+
+    app.to_terminal.clear();
+    app.run_command(full);
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_DO", "fullscreen 1")
+    );
+}
+
+#[test]
 fn alt_numbers_pick_a_tab_in_the_focused_pane_and_alt_arrows_walk_on() {
     let mut app = test_app();
     app.handle(alt(KeyCode::Char('2')));
