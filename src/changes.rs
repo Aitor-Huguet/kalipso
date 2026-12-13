@@ -254,7 +254,7 @@ pub fn cherry_pick(root: &Path, hash: &str) -> Result<String, String> {
             .is_ok() =>
         {
             Err(format!(
-                "{hash} conflicts. Fix the files marked UU, then run git cherry-pick --continue (or --abort) in a terminal tab."
+                "{hash} conflicts. Fix the files under Merge conflicts, then run git cherry-pick --continue (or --abort) in a terminal tab."
             ))
         }
         Err(err) => Err(err),
@@ -350,7 +350,7 @@ pub fn revert(root: &Path, hash: &str, merge: bool) -> Result<String, String> {
         Ok(_) => Ok(format!("Reverted {hash}.")),
         Err(_) if git(root, &["rev-parse", "-q", "--verify", "REVERT_HEAD"], None).is_ok() => {
             Err(format!(
-                "Reverting {hash} conflicts. Fix the files marked UU, then run git revert --continue (or --abort) in a terminal tab."
+                "Reverting {hash} conflicts. Fix the files under Merge conflicts, then run git revert --continue (or --abort) in a terminal tab."
             ))
         }
         Err(err) => Err(err),
