@@ -114,6 +114,14 @@ const FILE_MENU: [&str; 15] = [
     "Files: delete for good",
     "Files: collapse all folders",
 ];
+/// The right-click menu of an editor or Terminal tab: each row's label, and the command it runs.
+const TAB_MENU: [(&str, &str); 5] = [
+    ("New tab", "New tab in the focused pane"),
+    ("Reopen the tab closed last", "Reopen the tab closed last"),
+    ("Duplicate", "Duplicate the focused tab"),
+    ("Rename", "Rename the focused tab"),
+    ("Close", "Close the focused tab"),
+];
 /// Seconds before the footer's quotes move on by one, when they don't all fit.
 const QUOTE_TURN: u32 = 3;
 /// Seconds a status message shows, unless a key clears it first.
@@ -867,15 +875,23 @@ impl App {
                     [path] => self.display_path(path),
                     paths => format!("{} selected", paths.len()),
                 };
-                let items = (FILE_MENU.iter().enumerate())
-                    .filter(|&(index, name)| {
-                        let anywhere = ["Files: paste", "Files: collapse all folders"];
-                        !targets.is_empty() || index < 4 || anywhere.contains(name)
-                    })
-                    .filter_map(|(_, name)| commands::named(name))
-                    .map(file_menu_row)
-                    .collect();
-                (title, items)
+                (
+                    title,
+                    self.menu(kind).into_iter().map(|(row, _)| row).collect(),
+                )
+            }
+            Popover::Tab => {
+                let title = match self.focus {
+                    Focus::Editor => self.editor.docs.get(self.editor.active).map(Doc::title),
+                    _ => (self.claude.programs().into_iter())
+                        .find(|tab| tab.active)
+                        .map(|tab| tab.title),
+                };
+                let title = title.unwrap_or_else(|| format!("{} tab", self.focus.title().trim()));
+                (
+                    title,
+                    self.menu(kind).into_iter().map(|(row, _)| row).collect(),
+                )
             }
             Popover::Actions => {
                 let hidden = &self.left_actions()[self.actions_shown()..];
@@ -905,6 +921,29 @@ impl App {
                 .unwrap_or(0);
         }
         self.modal = Some(modal);
+    }
+
+    /// A right-click menu's rows, each with the command it runs. Empty for other popovers.
+    fn menu(&self, kind: Popover) -> Vec<(String, &'static Command)> {
+        let table: &[(&str, &str)] = match kind {
+            Popover::Tab => &TAB_MENU,
+            Popover::Files => {
+                let targets = self.files.targets();
+                return (FILE_MENU.iter().enumerate())
+                    .filter(|&(index, name)| {
+                        let anywhere = ["Files: paste", "Files: collapse all folders"];
+                        !targets.is_empty() || index < 4 || anywhere.contains(name)
+                    })
+                    .filter_map(|(_, name)| commands::named(name))
+                    .map(|command| (file_menu_row(command), command))
+                    .collect();
+            }
+            _ => return Vec::new(),
+        };
+        (table.iter())
+            .filter_map(|&(label, name)| Some((label, commands::named(name)?)))
+            .map(|(label, command)| (commands::row(label, command.keys), command))
+            .collect()
     }
 
     /// A Project popover row that isn't a command: a recent project to switch to, or what to do.
@@ -3249,13 +3288,16 @@ impl App {
             self.quit();
             return true;
         }
-        // Alt+Shift+←/→ moves the focused pane's border, or the editor's on that side.
         if key.modifiers == KeyModifiers::ALT | KeyModifiers::SHIFT {
             let step = match key.code {
                 KeyCode::Left => -2,
                 KeyCode::Right => 2,
+                KeyCode::Char('t' | 'T') => return self.reopen_tab(),
+                KeyCode::Char('d' | 'D') => return self.duplicate_tab(),
+                KeyCode::Char('r' | 'R') => return self.rename_tab(),
                 _ => return false,
             };
+            // Alt+Shift+←/→ moves the focused pane's border, or the editor's on that side.
             let border = match (self.focus, step < 0) {
                 (Focus::Editor, true) => Focus::Files,
                 (Focus::Editor, false) => Focus::Claude,
@@ -3365,6 +3407,75 @@ impl App {
             Focus::Claude => self.claude.new_menu(),
             Focus::Files => {}
         }
+    }
+
+    /// Alt+Shift+T: opens again the focused pane's tab that closed last. Returns that it took
+    /// the key, as the next two do.
+    fn reopen_tab(&mut self) -> bool {
+        let reopened = match self.focus {
+            Focus::Editor => Ok(self.editor.reopen()),
+            Focus::Claude => self.claude.reopen(),
+            Focus::Files => return true,
+        };
+        match reopened {
+            Ok(true) => {}
+            Ok(false) => self.message = Some("No closed tab to reopen".to_owned()),
+            Err(err) => self.message = Some(err),
+        }
+        true
+    }
+
+    /// Alt+Shift+D: a new tab like the focused one: a copy of its file, or the same program.
+    fn duplicate_tab(&mut self) -> bool {
+        let duplicated = match self.focus {
+            Focus::Editor => self.editor.duplicate().map(|copy| {
+                if let Some(copy) = copy {
+                    self.files.reveal(&copy);
+                    self.message = Some(format!("Duplicated as {}", self.display_path(&copy)));
+                }
+            }),
+            Focus::Claude => self.claude.duplicate(),
+            Focus::Files => Ok(()),
+        };
+        if let Err(err) = duplicated {
+            self.message = Some(err);
+        }
+        true
+    }
+
+    /// Alt+Shift+R: renames the focused tab: its file, a Terminal tab's name, or an untitled
+    /// file by saving it.
+    fn rename_tab(&mut self) -> bool {
+        match self.focus {
+            Focus::Editor => match self.editor.doc() {
+                Some(doc) if doc.is_proposal() || doc.is_view() => {
+                    self.message = Some("Only a file's tab can be renamed".to_owned())
+                }
+                Some(doc) => match doc.path.clone() {
+                    Some(path) => self.run_files_cmd(FilesCmd::Rename(path)),
+                    None => self.run_editor_cmd(EditorCmd::SaveAs),
+                },
+                None => {}
+            },
+            Focus::Claude => {
+                let active = self.claude.programs().into_iter().find(|tab| tab.active);
+                match active {
+                    Some(tab) => self.ask_tab_name(tab.number),
+                    None => self.message = Some("Pick what the tab runs first".to_owned()),
+                }
+            }
+            Focus::Files => {}
+        }
+        true
+    }
+
+    /// Asks the new name of the Terminal tab with this number, which is the active one.
+    fn ask_tab_name(&mut self, number: u64) {
+        let name = self.claude.name(number).unwrap_or_default();
+        // By its place, as its title shows it.
+        let place = self.claude.active + 1;
+        let title = format!("Rename tab {place} to (empty for its program's title)");
+        self.modal = Some(Modal::input(title, &name, Then::RenameTab(number)));
     }
 
     fn close_tab(&mut self) {
@@ -3792,9 +3903,10 @@ impl App {
         let Some(mut choice) = shown.get(*selected).map(|&index| items[index].clone()) else {
             return;
         };
-        // The Files menu's rows are shorter than the commands they run.
-        if matches!(then, Then::Popover(Popover::Files))
-            && let Some(command) = (commands::COMMANDS.iter()).find(|c| file_menu_row(c) == choice)
+        // A right-click menu's rows are shorter than the commands they run.
+        if let Then::Popover(kind) = then
+            && let Some((_, command)) =
+                (self.menu(*kind).into_iter()).find(|(row, _)| *row == choice)
         {
             choice = command.item();
         }
@@ -4265,6 +4377,20 @@ impl App {
             return;
         }
         let under = self.areas.pane_at(mouse.column, mouse.row);
+        // A right-click on an editor or Terminal tab shows it, and opens its menu.
+        if mouse.kind == MouseEventKind::Down(MouseButton::Right)
+            && let Some(pane) = under
+            && let Some(index) = match pane {
+                Focus::Editor => self.editor.tab_at(mouse.column, mouse.row),
+                Focus::Claude => self.claude.tab_at(mouse.column, mouse.row),
+                Focus::Files => None,
+            }
+        {
+            self.set_focus(pane);
+            self.show_tab(index);
+            self.anchor = Some(Rect::new(mouse.column, mouse.row, 1, 1));
+            return self.open_popover(Popover::Tab);
+        }
         self.track_selection(mouse, under);
         let target = match mouse.kind {
             MouseEventKind::Down(_) => {
@@ -4285,14 +4411,8 @@ impl App {
             }
             Some(Focus::Claude) => {
                 match self.claude.on_mouse(mouse) {
-                    Ok(Some(number)) => {
-                        let name = self.claude.name(number).unwrap_or_default();
-                        // By its place, as its title shows it: the double click made it active.
-                        let place = self.claude.active + 1;
-                        let title =
-                            format!("Rename tab {place} to (empty for its program's title)");
-                        self.modal = Some(Modal::input(title, &name, Then::RenameTab(number)));
-                    }
+                    // The double click made it active.
+                    Ok(Some(number)) => self.ask_tab_name(number),
                     Ok(None) => {}
                     Err(err) => self.message = Some(err),
                 }

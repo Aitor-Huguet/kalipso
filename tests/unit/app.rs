@@ -3330,3 +3330,97 @@ fn screen_rows(app: &mut App) -> Vec<String> {
         .map(|row| (0..140).map(|col| buffer[(col, row)].symbol()).collect())
         .collect()
 }
+
+/// Whether a row of the screen shows `label`, then `keys` as a keycap.
+fn shows_row(rows: &[String], label: &str, keys: &str) -> bool {
+    let cap = format!(" {keys} ");
+    (rows.iter()).any(|row| row.find(label).is_some_and(|at| row[at..].contains(&cap)))
+}
+
+const ALT_SHIFT: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::SHIFT);
+
+#[test]
+fn a_right_click_on_an_editor_tab_opens_its_menu_and_its_keys_reopen_duplicate_and_rename() {
+    use MouseEventKind::Down;
+    let (mut app, dir) = app_in("tab-menu");
+    fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
+    fs::write(dir.join("b.txt"), "b\n").unwrap();
+    app.editor.open(&dir.join("a.txt")).unwrap();
+    app.editor.go_to(1, |_| 2);
+    app.editor.open(&dir.join("b.txt")).unwrap();
+    let paths = |app: &App| -> Vec<PathBuf> {
+        (app.editor.docs.iter())
+            .filter_map(|doc| doc.path.clone())
+            .collect()
+    };
+
+    let a = find_on_screen(&mut app, "a.txt");
+    mouse(&mut app, Down(MouseButton::Right), a);
+    assert_eq!(popover_open(&app), Some(Popover::Tab));
+    assert_eq!(app.editor.active, 0, "the tab clicked shows");
+    let rows = screen_rows(&mut app);
+    for (label, keys) in [
+        ("New tab", "Alt+T"),
+        ("Reopen the tab closed last", "Alt+Shift+T"),
+        ("Duplicate", "Alt+Shift+D"),
+        ("Rename", "Alt+Shift+R"),
+        ("Close", "Alt+W"),
+    ] {
+        assert!(shows_row(&rows, label, keys), "{label} {keys}");
+    }
+    type_text(&mut app, "close");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(paths(&app), [dir.join("b.txt")]);
+
+    press(&mut app, KeyCode::Char('T'), ALT_SHIFT);
+    assert_eq!(paths(&app), [dir.join("b.txt"), dir.join("a.txt")]);
+    let cursor = app.editor.doc().unwrap().buf.cursor;
+    assert_eq!((cursor.line, cursor.col), (1, 2), "back where it was");
+    press(&mut app, KeyCode::Char('T'), ALT_SHIFT);
+    assert_eq!(app.message.as_deref(), Some("No closed tab to reopen"));
+
+    // A copy beside it, with what isn't saved yet.
+    type_text(&mut app, "x");
+    press(&mut app, KeyCode::Char('D'), ALT_SHIFT);
+    let copy = dir.join("a copy.txt");
+    assert_eq!(fs::read_to_string(&copy).unwrap(), "one\ntwxo\n");
+    assert_eq!(app.editor.docs[app.editor.active].path, Some(copy));
+    assert_eq!(fs::read_to_string(dir.join("a.txt")).unwrap(), "one\ntwo\n");
+
+    press(&mut app, KeyCode::Char('R'), ALT_SHIFT);
+    assert!(
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title == "Rename a copy.txt to")
+    );
+}
+
+#[test]
+fn a_right_click_on_a_terminal_tab_opens_its_menu_and_its_keys_reopen_duplicate_and_rename() {
+    use MouseEventKind::Down;
+    let mut app = test_app();
+    screen_text(&mut app); // The first draw starts tab 1.
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.set_focus(Focus::Editor);
+    let kinds =
+        |app: &App| -> Vec<Kind> { app.claude.programs().iter().map(|tab| tab.kind).collect() };
+
+    let two = find_on_screen(&mut app, "2 terminal");
+    mouse(&mut app, Down(MouseButton::Right), two);
+    assert_eq!(popover_open(&app), Some(Popover::Tab));
+    assert_eq!((app.focus, app.claude.active), (Focus::Claude, 1));
+    type_text(&mut app, "duplicate");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(kinds(&app)[1..], [Kind::Shell, Kind::Shell]);
+    assert_eq!(app.claude.active, 2, "the new tab shows");
+
+    app.claude.rename(app.claude.programs()[2].number, "server");
+    app.handle(alt(KeyCode::Char('w')));
+    assert_eq!(app.claude.tabs.len(), 2);
+    press(&mut app, KeyCode::Char('T'), ALT_SHIFT);
+    assert_eq!(kinds(&app)[1..], [Kind::Shell, Kind::Shell]);
+    assert!(screen_text(&mut app).contains("3 server"), "with its name");
+
+    press(&mut app, KeyCode::Char('R'), ALT_SHIFT);
+    assert!(
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 3 to"))
+    );
+}

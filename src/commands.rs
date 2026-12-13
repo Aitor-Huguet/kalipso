@@ -44,6 +44,8 @@ pub enum Popover {
     Files,
     /// The actions of the Files pane's tab that don't fit its row, behind its ….
     Actions,
+    /// The right-click menu of an editor or Terminal tab.
+    Tab,
 }
 
 impl Popover {
@@ -52,7 +54,7 @@ impl Popover {
         use Popover::*;
         matches!(
             self,
-            Project | Keys | Claude | Git | Layout | Files | Actions
+            Project | Keys | Claude | Git | Layout | Files | Actions | Tab
         )
     }
 }
@@ -186,6 +188,24 @@ pub const COMMANDS: &[Command] = &[
         "Alt+T",
         Here,
         &[(Char('t'), ALT)],
+    ),
+    keys(
+        "Reopen the tab closed last",
+        "Alt+Shift+T",
+        Here,
+        &[(Char('T'), ALT.union(SHIFT))],
+    ),
+    keys(
+        "Duplicate the focused tab",
+        "Alt+Shift+D",
+        Here,
+        &[(Char('D'), ALT.union(SHIFT))],
+    ),
+    keys(
+        "Rename the focused tab",
+        "Alt+Shift+R",
+        Here,
+        &[(Char('R'), ALT.union(SHIFT))],
     ),
     keys("Close the focused tab", "Alt+W", Here, &[(Char('w'), ALT)]),
     keys(

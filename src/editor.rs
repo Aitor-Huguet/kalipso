@@ -1362,6 +1362,11 @@ impl Doc {
         self.proposal.is_some()
     }
 
+    /// Whether this read-only tab shows text that isn't a file's, such as a diff.
+    pub fn is_view(&self) -> bool {
+        self.view.is_some()
+    }
+
     /// What saving writes: the text with this file's line endings.
     pub fn contents(&self) -> String {
         let text = self.buf.text();
@@ -1515,6 +1520,8 @@ pub struct Editor {
     dragging: Option<usize>,
     /// The tabs clicked, for a double click to rename a file.
     clicks: Clicks<usize>,
+    /// The files whose tabs closed, each at its cursor, the last last: for Alt+Shift+T.
+    closed: Vec<(PathBuf, Pos)>,
 }
 
 /// A completion Claude suggested. It only shows while its tab, text and cursor are as they
@@ -1662,9 +1669,62 @@ impl Editor {
 
     pub fn close(&mut self, index: usize) {
         if index < self.docs.len() {
-            self.docs.remove(index);
+            let doc = self.docs.remove(index);
+            if let (Some(path), None, None) = (doc.path, doc.view, doc.proposal) {
+                self.closed.retain(|(closed, _)| *closed != path);
+                self.closed.push((path, doc.buf.cursor));
+            }
             self.active = self.active.min(self.docs.len().saturating_sub(1));
         }
+    }
+
+    /// Opens the file whose tab closed last, at its cursor, skipping those gone or open again.
+    /// Returns whether there was one.
+    pub fn reopen(&mut self) -> bool {
+        while let Some((path, cursor)) = self.closed.pop() {
+            let open = (self.docs.iter()).any(|doc| doc.path.as_ref() == Some(&path));
+            if !open && self.open(&path).is_ok() {
+                self.go_to(cursor.line, |_| cursor.col);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// A new tab with what the active one shows. A file's is a copy of it beside it, named as
+    /// the Files tab's duplicate names it, with its unsaved changes. Anything else's, a diff or an
+    /// untitled file, is an untitled file with its text. Returns the copy's path.
+    pub fn duplicate(&mut self) -> Result<Option<PathBuf>, String> {
+        let Some(doc) = self.docs.get(self.active) else {
+            return Ok(None);
+        };
+        let file = (doc.path.as_ref()).filter(|_| doc.view.is_none() && doc.proposal.is_none());
+        let Some(path) = file else {
+            let mut copy = Doc::new(None, &doc.buf.text(), doc.crlf);
+            copy.buf.set_cursor(doc.buf.cursor, false);
+            self.docs.push(copy);
+            self.active = self.docs.len() - 1;
+            return Ok(None);
+        };
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            return Ok(None);
+        };
+        let copy = crate::files::free_name(dir, name, false);
+        // Unchanged, as a picture always is, its bytes are copied as they are.
+        let written = match doc.buf.is_dirty() {
+            false => std::fs::copy(path, &copy).map(drop),
+            true => write_atomic(&copy, doc.contents().as_bytes()),
+        };
+        written.map_err(|err| format!("Can't duplicate {}: {err}", name.to_string_lossy()))?;
+        let cursor = doc.buf.cursor;
+        self.open(&copy)?;
+        self.go_to(cursor.line, |_| cursor.col);
+        Ok(Some(copy))
+    }
+
+    /// The tab at `column`, `row` in the last draw.
+    pub fn tab_at(&self, column: u16, row: u16) -> Option<usize> {
+        (self.tabs.at(column, row)).filter(|&tab| tab < self.docs.len())
     }
 
     /// Moves tab `from` to `to`, and shows it.

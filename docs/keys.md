@@ -18,6 +18,9 @@ These work in every pane, including inside the Terminal pane's agents and shells
 | Alt+1…9 | The focused pane's first to ninth tab. In the Kalipso window only Alt+1…4, as Alt+5 to Alt+0 switch its themes |
 | Alt+PgUp / Alt+PgDn | Previous / next tab in the focused pane |
 | Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus |
+| Alt+Shift+T | Reopen the tab closed last there: a file at its cursor, a Claude tab with its conversation, a terminal in its folder |
+| Alt+Shift+D | Duplicate the focused tab: a copy of its file beside it, or the same program in a new tab |
+| Alt+Shift+R | Rename the focused tab: its file, or a Terminal tab's name |
 | Alt+Home / Alt+End | The first tab, in the Files pane / the last tab, in the Terminal pane |
 | Alt+Shift+← / Alt+Shift+→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split it instead |
 | Alt+Z | Zoom the focused pane to the whole window, and back |
