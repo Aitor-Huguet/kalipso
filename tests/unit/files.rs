@@ -379,3 +379,35 @@ fn dragging_at_or_past_the_edge_scrolls_the_rows() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_double_click_on_a_file_renames_it_and_on_a_folder_opens_and_closes_it() {
+    use MouseButton::Left;
+    use MouseEventKind::{Down, Up};
+    let dir = temp_dir("double");
+    fs::create_dir(dir.join("sub")).unwrap();
+    fs::write(dir.join("sub/inner.txt"), "").unwrap();
+    fs::write(dir.join("a.txt"), "").unwrap();
+    let mut tree = FileTree::new(dir.clone());
+    tree.area = Rect::new(0, 0, 20, 10);
+    let click = |tree: &mut FileTree, row| {
+        let at = |kind| MouseEvent {
+            kind,
+            column: 3,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        tree.on_mouse(at(Down(Left)));
+        tree.on_mouse(at(Up(Left)))
+    };
+    assert!(matches!(click(&mut tree, 1), FilesCmd::Open(p) if p.ends_with("a.txt")));
+    assert!(matches!(click(&mut tree, 1), FilesCmd::Rename(p) if p.ends_with("a.txt")));
+    assert!(
+        matches!(click(&mut tree, 1), FilesCmd::Open(_)),
+        "a third click starts over"
+    );
+    click(&mut tree, 0);
+    click(&mut tree, 0);
+    assert_eq!(tree.rows.len(), 2, "sub opened and closed again");
+    fs::remove_dir_all(&dir).unwrap();
+}

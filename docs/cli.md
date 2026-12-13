@@ -43,6 +43,10 @@ The focused pane has the accent-colored border. A click focuses a pane, and drag
 between two panes resizes them. Alt+←/→ walk through every tab of every pane in a row, and
 Alt+1…9 go to a tab of the focused pane. Kalipso remembers the sizes.
 
+Drag an editor or Terminal tab onto another to put it there. A double click on an editor tab
+renames its file, and on a Terminal tab names the tab, in place of its program's title (empty
+gives that back); the name is kept with the tab when the project reopens.
+
 The project's name sits in the middle of the editor's top border.
 
 ## The footer

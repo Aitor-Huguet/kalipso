@@ -15,7 +15,7 @@ use ratatui::widgets::Paragraph;
 use tui_term::widget::{Cursor, PseudoTerminal};
 
 use crate::app::Event;
-use crate::ui::{TabHits, tab_line};
+use crate::ui::{Clicks, TabHits, tab_line};
 
 pub const MENU_HINTS: &str = "↑↓ choose  Enter, 1-9 or a-d start  Esc close  Shift+←→ tabs";
 /// The keys that start each of Alt+T's choices, in order.
@@ -120,6 +120,8 @@ pub struct Term {
     origin: (u16, u16),
     /// A Claude tab's conversation id, to resume it when Kalipso reopens.
     session: Option<String>,
+    /// The name it was given, in place of the program's title.
+    name: Option<String>,
     /// Where the Install button was drawn, while the launch script asks.
     install: Option<Rect>,
 }
@@ -163,9 +165,14 @@ impl Term {
         self.parser.screen().contents()
     }
 
-    /// The tab's number, so tabs that share a title can be told apart, and the program's title.
+    /// The tab's number, so tabs that share a title can be told apart, and the name it was given
+    /// or the program's title.
     fn title(&self) -> String {
-        match &self.parser.callbacks().title {
+        match self
+            .name
+            .as_ref()
+            .or(self.parser.callbacks().title.as_ref())
+        {
             Some(title) if !title.is_empty() => format!("{} {title}", self.number),
             _ => format!("{} {}", self.number, self.kind.name()),
         }
@@ -522,6 +529,7 @@ pub fn spawn(
         size,
         origin: (0, 0),
         session: None,
+        name: None,
         install: None,
     })
 }
@@ -569,6 +577,9 @@ impl Tab {
     }
 }
 
+/// A tab as a session saves it: what it runs, a Claude tab's conversation, and its name.
+pub type Saved = (Kind, Option<String>, Option<String>);
+
 /// A tab that runs a program, as the Skills popover lists it.
 pub struct Running {
     pub number: u64,
@@ -589,6 +600,10 @@ pub struct Terminals {
     pub scroll_mode: bool,
     last_size: (u16, u16),
     hits: TabHits,
+    /// The tab the left button went down on, which a release on another tab moves there.
+    pub dragging: Option<usize>,
+    /// The tabs clicked, for a double click to rename one.
+    clicks: Clicks<usize>,
     /// Where the menu's choices were drawn, for clicks.
     choices: TabHits,
     /// Added to each new tab's environment.
@@ -614,6 +629,8 @@ impl Terminals {
             scroll_mode: false,
             last_size: (24, 80),
             hits: TabHits::default(),
+            dragging: None,
+            clicks: Clicks::default(),
             choices: TabHits::default(),
             env: Vec::new(),
             resume: None,
@@ -717,7 +734,7 @@ impl Terminals {
     }
 
     /// The programs open in tabs, with each Claude tab's conversation, and which is active.
-    pub fn saved(&self) -> (Vec<(Kind, Option<String>)>, usize) {
+    pub fn saved(&self) -> (Vec<Saved>, usize) {
         let mut active = 0;
         let mut tabs = Vec::new();
         for (index, tab) in self.tabs.iter().enumerate() {
@@ -725,7 +742,7 @@ impl Terminals {
                 if index == self.active {
                     active = tabs.len();
                 }
-                tabs.push((term.kind, term.session.clone()));
+                tabs.push((term.kind, term.session.clone(), term.name.clone()));
             }
         }
         (tabs, active)
@@ -759,12 +776,13 @@ impl Terminals {
     /// Reopens tabs as `saved` gave them. Claude tabs resume their conversations, each other
     /// agent's first tab its last session, and terminals start afresh. Returns why one couldn't
     /// start.
-    pub fn restore(&mut self, tabs: Vec<(Kind, Option<String>)>, active: usize) -> Option<String> {
+    pub fn restore(&mut self, tabs: Vec<Saved>, active: usize) -> Option<String> {
         let mut error = None;
         self.resume_last = crate::claude::AGENTS.iter().collect();
-        for (kind, session) in tabs {
+        for (kind, session, name) in tabs {
             match self.start(kind, self.next_number, None, session) {
-                Ok(term) => {
+                Ok(mut term) => {
+                    term.name = name;
                     self.tabs.push(Tab::Run(Box::new(term)));
                     self.next_number += 1;
                 }
@@ -890,22 +908,48 @@ impl Terminals {
         }
     }
 
-    pub fn on_mouse(&mut self, mouse: MouseEvent) -> Result<(), String> {
+    /// Returns the number of a tab to rename, on a double click on it.
+    pub fn on_mouse(&mut self, mouse: MouseEvent) -> Result<Option<u64>, String> {
+        // Not a tab closed since the last draw.
+        let tab = (self.hits.at(mouse.column, mouse.row)).filter(|&tab| tab < self.tabs.len());
+        if let MouseEventKind::Down(_) = mouse.kind {
+            self.dragging = None;
+        }
+        if let Some(from) = self.dragging {
+            match mouse.kind {
+                MouseEventKind::Drag(_) => return Ok(None),
+                MouseEventKind::Up(_) => {
+                    self.dragging = None;
+                    if let Some(to) = tab.filter(|&to| to != from && from < self.tabs.len()) {
+                        let moved = self.tabs.remove(from);
+                        self.tabs.insert(to, moved);
+                        self.active = to;
+                        self.clicks = Clicks::default(); // It knows its tab by place.
+                    }
+                    return Ok(None);
+                }
+                _ => {}
+            }
+        }
         if let MouseEventKind::Down(MouseButton::Left) = mouse.kind {
-            if let Some(index) = self.hits.at(mouse.column, mouse.row) {
+            if let Some(index) = tab {
                 self.active = index;
                 self.scroll_mode = false;
-                return Ok(());
+                self.dragging = Some(index);
+                return Ok(match &self.tabs[index] {
+                    Tab::Run(term) if self.clicks.double(index) => Some(term.number),
+                    _ => None,
+                });
             }
             if matches!(self.tabs.get(self.active), Some(Tab::Menu { .. }))
                 && let Some(choice) = self.choices.at(mouse.column, mouse.row)
             {
-                return self.pick(choice);
+                return self.pick(choice).map(|()| None);
             }
             if let Some(Tab::Run(term)) = self.tabs.get_mut(self.active)
                 && term.click_install(mouse.column, mouse.row)
             {
-                return Ok(());
+                return Ok(None);
             }
         }
         if let Some(Tab::Run(term)) = self.tabs.get_mut(self.active) {
@@ -915,7 +959,29 @@ impl Terminals {
                 _ => {}
             }
         }
-        Ok(())
+        Ok(None)
+    }
+
+    /// Names tab `number`, or with an empty `name` gives it back the program's title.
+    pub fn rename(&mut self, number: u64, name: &str) {
+        for tab in &mut self.tabs {
+            if let Tab::Run(term) = tab
+                && term.number == number
+            {
+                term.name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
+            }
+        }
+    }
+
+    /// The name tab `number` was given, or else its program's title, without the number.
+    pub fn name(&self, number: u64) -> Option<String> {
+        self.tabs.iter().find_map(|tab| match tab {
+            Tab::Run(term) if term.number == number => {
+                let title = term.title();
+                Some(title[title.find(' ').map_or(0, |space| space + 1)..].to_owned())
+            }
+            _ => None,
+        })
     }
 
     /// The keys of the Alt+T menu or scroll mode, for the footer while either is open.
