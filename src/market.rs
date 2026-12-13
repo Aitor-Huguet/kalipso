@@ -164,32 +164,42 @@ fn now() -> u64 {
     (SystemTime::now().duration_since(UNIX_EPOCH)).map_or(0, |time| time.as_secs())
 }
 
+/// Yahoo's answer for every symbol, or `None` if any request failed. Yahoo takes at most 20
+/// symbols a request, so it asks in batches and joins their results.
 fn fetch(timeframe: usize) -> Option<Value> {
-    let symbols: Vec<_> = SYMBOLS.iter().map(|(_, symbol, _)| *symbol).collect();
-    let url = format!(
-        "https://query1.finance.yahoo.com/v7/finance/spark?{}&symbols={}",
-        TIMEFRAMES[timeframe].2,
-        symbols.join(",").replace('^', "%5E")
-    );
-    // Yahoo answers 429 to curl's own user agent, and now and then 500 to a request that works
-    // a second later: curl tries twice more.
-    let out = Command::new("curl")
-        .args([
-            "-fsS",
-            "-m",
-            "10",
-            "--retry",
-            "2",
-            "-A",
-            "Mozilla/5.0",
-            &url,
-        ])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    out.status.success().then_some(())?;
-    serde_json::from_slice(&out.stdout).ok()
+    let mut results = Vec::new();
+    for batch in SYMBOLS.chunks(20) {
+        let symbols: Vec<_> = batch.iter().map(|(_, symbol, _)| *symbol).collect();
+        let url = format!(
+            "https://query1.finance.yahoo.com/v7/finance/spark?{}&symbols={}",
+            TIMEFRAMES[timeframe].2,
+            symbols.join(",").replace('^', "%5E")
+        );
+        // Yahoo answers 429 to curl's own user agent, and now and then 500 to a request that
+        // works a second later: curl tries twice more.
+        let out = Command::new("curl")
+            .args([
+                "-fsS",
+                "-m",
+                "10",
+                "--retry",
+                "2",
+                "-A",
+                "Mozilla/5.0",
+                &url,
+            ])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        out.status.success().then_some(())?;
+        let mut json: Value = serde_json::from_slice(&out.stdout).ok()?;
+        let Value::Array(batch) = json["spark"]["result"].take() else {
+            return None;
+        };
+        results.extend(batch);
+    }
+    Some(serde_json::json!({ "spark": { "result": results } }))
 }
 
 /// The quotes in Yahoo's answer, in [`SYMBOLS`]' order, open or not at unix time `now`, with
