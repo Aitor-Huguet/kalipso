@@ -34,6 +34,7 @@ are in [Keyboard shortcuts](keys.md). The window adds:
 | Ctrl+Shift+T | A new Kalipso in a new tab, on the welcome: another project, with its own session. The tab bar's **+** does the same, and tabs are named after their project. Also "New window" in the Project popover |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (Ctrl+PgDn / Ctrl+PgUp too) |
 | AltGr+→ / AltGr+← | Next / previous project tab, on Linux. AltGr pressed alone and then → within a second and a half switches too: WezTerm never says when AltGr is let go |
+| AltGr, then 1 … 9 | Project tab 1 to 9, on Linux: tap AltGr, let it go, then press the number within a second and a half. Held, AltGr+number still types its character, such as `|`, `@` or `#` |
 
 ## What's been tried
 
