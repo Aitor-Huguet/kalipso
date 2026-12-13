@@ -41,6 +41,7 @@ are installed.
 ```keys
 F12  Go to definition. The first time in a project it asks to start the server
 y  Say yes, saved for that project
+F12  Again once the server is up: while it indexes, the footer says it's still working
 Shift+F12  Come back
 F8  Next problem
 ```

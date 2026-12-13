@@ -12,7 +12,7 @@ your Claude plan like any other prompt.
 Ctrl+P  Find a file and open it
 Shift+↓  Select a few lines
 Ctrl+K  Open the popover by the cursor, in Ask mode
-"why does this return early?"  Ask, then press Enter
+"where does 12.42 come from?"  Ask, then press Enter
 ```
 
 The answer streams into the popover. Ask a follow-up and Claude keeps the thread. With nothing
@@ -23,7 +23,7 @@ selected, the question is about the cursor's line.
 ```keys
 Ctrl+K  Open the popover on a selection
 Tab  Switch from Ask to Edit
-"take the height as a parameter"  Describe the change, then press Enter
+"take the range as a parameter"  Describe the change, then press Enter
 Ctrl+Z  Undo it, if you don't like it
 Ctrl+S  Save, if you do
 ```
@@ -33,13 +33,18 @@ saved until you press Ctrl+S. With no selection, Edit writes code at the cursor.
 
 ## Fix a problem
 
-With a [language server](../language-servers.md) running, problems show next to their lines.
+With a [language server](../language-servers.md) running, problems show next to their lines. Some, like
+Rust's type errors, only show once the file is saved.
 
 ```keys
-F8  Go to the next problem
+Ctrl+S  Save, so the server checks the file
+F8  Go to the next problem. The first time, say y to start the server, then F8 again
 Ctrl+K  Opens in Edit mode, with "Fix: " and the problem typed
 Enter  Have Claude fix that line
 ```
+
+In the video, the edit before gave `height` a second parameter, so the line that calls it with one is
+the problem Claude fixes.
 
 ## Carry on in a session
 
