@@ -55,9 +55,16 @@ function contrast(a: string, b: string) {
 function facts(): Facts {
   const version = read('Cargo.toml').match(/^version = "(.+)"/m)?.[1] ?? '';
   const theme = read('src/theme.rs');
-  const themes = [...theme.matchAll(/\("([^"]+)", "(#\w{6})", "(#\w{6})", "(#\w{6})"\)/g)].map(
-    ([, name, bg, fg, cursor]) => ({ name, bg, fg, cursor, accent: contrast(cursor, bg) >= 4.5 ? cursor : fg }),
+  // A gradient theme's top and bottom colors. Its middle is its background.
+  const gradients = new Map(
+    [...(theme.match(/GRADIENTS: [^=]+= \[([^\]]+)\]/)?.[1] ?? '').matchAll(/\("([^"]+)", "(#\w{6})", "(#\w{6})"\)/g)].map(
+      ([, name, top, bottom]) => [name, [top, bottom]],
+    ),
   );
+  const themes = [...theme.matchAll(/\("([^"]+)", "(#\w{6})", "(#\w{6})", "(#\w{6})"\)/g)].map(([, name, bg, fg, cursor]) => {
+    const g = gradients.get(name);
+    return { name, bg, fg, cursor, accent: contrast(cursor, bg) >= 4.5 ? cursor : fg, ...(g && { grad: [g[0], bg, g[1]] }) };
+  });
   const palette = theme.match(/PALETTE: \[&str; 16\] = \[([^\]]+)\]/)?.[1].match(/#\w{6}/g) ?? [];
   // ratatui's Color names, in ANSI order.
   const ansi = 'Black Red Green Yellow Blue Magenta Cyan Gray DarkGray LightRed LightGreen LightYellow LightBlue LightMagenta LightCyan White'.split(' ');
@@ -108,7 +115,8 @@ function facts(): Facts {
     ['AI_COMPLETE', 'SHOW_FILES', 'SHOW_TERMINAL', 'SHOW_HIDDEN', 'SHOW_QUOTES', 'AUTO_UPDATE', 'ZOOM', 'SHELL', 'NEW_PROJECT', 'CLONE', 'RUN_TASK', 'REVEAL_ROOT', 'COPY_ROOT'].filter((k) => !text[k]).map((k) => `no ${k} in src/app.rs`).join(', '),
     (!model || !strings('MODELS').includes(model) || !strings('EFFORTS').includes(effort)) && 'unreadable MODELS, EFFORTS or DEFAULT in src/claude.rs',
     (skills.length < 5 || skills.some((s) => !s.label)) && 'unreadable SPECS in src/skills.rs',
-    themes.length !== 10 && `${themes.length} themes in src/theme.rs, expected 10`,
+    themes.length < 10 && `${themes.length} themes in src/theme.rs, expected 10 or more`,
+    (!gradients.size || [...gradients.keys()].some((name) => !themes.some((t) => t.name === name))) && 'unreadable GRADIENTS in src/theme.rs',
     palette.length !== 16 && 'no 16-color PALETTE in src/theme.rs',
     (accents.length < 2 || accents.some((a) => !a.color)) && 'unreadable ACCENTS in src/theme.rs',
     agents.length < 11 && `${agents.length} agents in src/claude.rs, expected 11 or more`,

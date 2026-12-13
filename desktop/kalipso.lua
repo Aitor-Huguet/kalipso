@@ -7,7 +7,8 @@ local config = dofile(wezterm.config_dir .. '/base.lua')
 config.font_dirs = { 'fonts' } -- Relative to this file.
 config.check_for_updates = false -- It would point at WezTerm's releases, not Kalipso's.
 config.default_prog = nil -- The login shell. /bin/bash isn't everywhere.
--- kalipso-cli's footer is its last row: no padding under it, only what's left of a row.
+-- kalipso-cli's footer is its last row: no padding under it. What's left of a row goes on top
+-- when it can, see `fit`.
 if config.window_padding then
   config.window_padding.bottom = 0
 end
@@ -16,15 +17,95 @@ config.enable_kitty_keyboard = true
 
 -- kalipso-cli asks the window for things through user variables:
 --   KALIPSO_OPACITY  the window's opacity in percent, from the Layout popover.
---   KALIPSO_THEME    which of base.lua's themes kalipso-cli wears, 0 for none, for the window's
---                    other panes, its splits, to wear it too.
+--   KALIPSO_THEME    the theme kalipso-cli wears, for the window's other panes, its splits, to
+--                    wear it too: the number of one of base.lua's, 0 for none, or else its
+--                    colors, background, foreground and cursor, then a gradient's from the top.
 --   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next` or `previous`, then a
 --                    count, so asking the same again is still a change.
 --   KALIPSO_EDGE     `first` or `last` when Alt+← or Alt+→ would walk out of its tabs.
 -- Opacity and theme are also read on each status update: one set as the window opens comes
 -- before it listens.
 local themes = {} -- The theme each window was given last, to give it only once.
+
+local shared = config.colors or {} -- base.lua's first theme, whose ANSI colors every theme has.
+-- `part` of color `b` mixed into color `a`, both as #RRGGBB.
+local function mix(a, b, part)
+  local out = '#'
+  for i = 2, 6, 2 do
+    local x, y = tonumber(a:sub(i, i + 1), 16), tonumber(b:sub(i, i + 1), 16)
+    out = out .. string.format('%02X', math.floor(x + (y - x) * part + 0.5))
+  end
+  return out
+end
+-- A theme base.lua hasn't got, from KALIPSO_THEME's colors, as base.lua makes its own, and its
+-- gradient if it has one. Nil for a number.
+local function theme_of(spec)
+  local c = {}
+  for hex in spec:gmatch '#%x%x%x%x%x%x' do
+    c[#c + 1] = hex
+  end
+  if #c < 3 then
+    return nil
+  end
+  local background, foreground, cursor = c[1], c[2], c[3]
+  local selection = mix(background, cursor, 0.3)
+  local gradient = #c > 3 and { orientation = 'Vertical', colors = { table.unpack(c, 4) } } or nil
+  return {
+    background = background,
+    foreground = foreground,
+    cursor_bg = cursor,
+    cursor_fg = background,
+    cursor_border = cursor,
+    selection_bg = selection,
+    selection_fg = '#FFFFFF',
+    split = cursor,
+    ansi = shared.ansi,
+    brights = shared.brights,
+    tab_bar = {
+      background = background,
+      active_tab = { bg_color = selection, fg_color = foreground, intensity = 'Bold' },
+      inactive_tab = { bg_color = background, fg_color = '#888888' },
+      inactive_tab_hover = { bg_color = selection, fg_color = foreground },
+      new_tab = { bg_color = background, fg_color = foreground },
+    },
+  }, gradient
+end
+
+-- base.lua's themes have no gradient: one picked, from kalipso-cli or Alt+1…0, takes it away.
+for i = 1, 10 do
+  wezterm.on('trigger-theme-' .. i, function(window)
+    local overrides = window:get_config_overrides() or {}
+    if overrides.window_background_gradient then
+      overrides.window_background_gradient = nil
+      window:set_config_overrides(overrides)
+    end
+  end)
+end
+
+-- The window holds whole rows, and what's left of a row would go under the last one, the footer.
+-- As much of it as base.lua's top padding allows goes on top instead, in place of that padding:
+-- the panes sit higher, the footer stays on the window's edge, a row more fits when it can, and
+-- neither edge ever gets more room than base.lua gives it. The tab bar is a row high, so it
+-- changes nothing.
+local most = config.window_padding and config.window_padding.top
+local function fit(window, pane)
+  local dims = pane:get_dimensions()
+  if not most or dims.viewport_rows == 0 then
+    return
+  end
+  local row = dims.pixel_height / dims.viewport_rows
+  local top = math.min(math.floor(window:get_dimensions().pixel_height % row), most)
+  local overrides = window:get_config_overrides() or {}
+  if (overrides.window_padding or {}).top ~= top then
+    local padding = config.window_padding
+    overrides.window_padding = { left = padding.left, right = padding.right, top = top, bottom = 0 }
+    window:set_config_overrides(overrides)
+  end
+end
+wezterm.on('window-resized', fit)
+
 local function follow(window, pane)
+  fit(window, pane) -- Also when the font's size changes, which isn't a resize.
   local vars = pane:get_user_vars()
   local overrides = window:get_config_overrides() or {}
   local percent = tonumber(vars.KALIPSO_OPACITY)
@@ -35,8 +116,10 @@ local function follow(window, pane)
   local theme, id = vars.KALIPSO_THEME, window:window_id()
   if theme and themes[id] ~= theme then
     themes[id] = theme
-    if theme == '0' then
-      overrides.colors = nil
+    local colors, gradient = theme_of(theme)
+    if colors or theme == '0' then
+      overrides.colors = colors
+      overrides.window_background_gradient = gradient
       window:set_config_overrides(overrides)
     else
       wezterm.emit('trigger-theme-' .. theme, window, pane) -- base.lua's Alt+1…0.

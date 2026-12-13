@@ -3,7 +3,8 @@
 import { type Icon, icon, sea } from './icons.ts';
 
 /** accent is the cursor, or the foreground when the cursor is too dark to read on bg. */
-export type Theme = { name: string; bg: string; fg: string; cursor: string; accent: string };
+/** `grad`: a gradient theme's colors from the top, its background in the middle. */
+export type Theme = { name: string; bg: string; fg: string; cursor: string; accent: string; grad?: string[] };
 export type Agent = { key: string; label: string; program: string; install: string };
 export type Facts = {
   version: string;
@@ -255,7 +256,7 @@ function popovers(f: Facts, root: string, docs: boolean) {
       row(t.SHOW_QUOTES, '', go('privacy/'), true),
     ]),
     theme: pop('theme', 'Theme and accent color', [
-      ...f.themes.map((th) => row(`Theme: ${th.name}`, '', ` data-theme="${esc(th.name)}" data-bg="${th.bg}" data-fg="${th.fg}" data-cursor="${th.accent}"`, false, true)),
+      ...f.themes.map((th) => row(`Theme: ${th.name}`, '', ` data-theme="${esc(th.name)}" data-bg="${th.bg}" data-fg="${th.fg}" data-cursor="${th.accent}"${th.grad ? ` data-grad="${th.grad.join(' ')}"` : ''}`, false, true)),
       ...[{ name: 'Cursor', color: '' }, ...f.accents].map((a) =>
         row(`Accent: ${a.name === 'Cursor' ? 'the theme’s cursor' : a.name}`, '', ` data-accent="${a.name}" data-color="${a.color}"`, false, true),
       ),
@@ -358,7 +359,7 @@ const agentPanels = (f: Facts) =>
 const themeCards = (f: Facts) =>
   f.themes
     .map(
-      (t) => `<button class="tcard" data-theme="${esc(t.name)}" style="--tb:${t.bg};--tf:${t.fg};--tc:${t.cursor}">
+      (t) => `<button class="tcard" data-theme="${esc(t.name)}" style="--tb:${t.bg};--tf:${t.fg};--tc:${t.cursor}${t.grad ? `;--tg:linear-gradient(${t.grad.join(', ')})` : ''}">
   <span class="tbar"><i></i><i></i><i></i>${esc(t.name)}</span>
   <span class="tline"><b>~/sea</b> ❯ cargo run<em></em></span>
   <span class="tdots">${f.palette.slice(1, 7).map((c) => `<i style="background:${c}"></i>`).join('')}</span>
@@ -544,7 +545,7 @@ export function home(f: Facts, root: string) {
 
 <section class="block" id="themes">
   <b class="ptitle"><span>3</span> themes</b>
-  <header class="head"><h2>Ten themes.<br>Try one on.</h2><p>The Kalipso window’s ten themes, also in kalipso-cli’s Theme popover, where they recolor Claude Code and your shells too. Hover to preview this page, click to keep it.</p></header>
+  <header class="head"><h2>${f.themes.length} themes.<br>Try one on.</h2><p>The Kalipso window’s ${f.themes.length} themes, ${f.themes.filter((t) => t.grad).length} of them gradients, also in kalipso-cli’s Theme popover, where they recolor Claude Code and your shells too. Hover to preview this page, click to keep it.</p></header>
   <div class="tgrid" id="tgrid">${themeCards(f)}</div>
 </section>
 
@@ -572,7 +573,7 @@ export function home(f: Facts, root: string) {
   <b class="ptitle"><span>6</span> programs</b>
   <header class="head"><h2>Two programs,<br>one idea.</h2><p>Use them together, or bring kalipso-cli to the terminal you already love.</p></header>
   <div class="programs">
-    <article data-reveal><h3>${icon('window')}Kalipso</h3><p>The desktop terminal: WezTerm with a curated config, ten live-switchable themes and FiraCode Nerd Font. It opens kalipso-cli in the folder you start it from. Nothing else to install.</p>
+    <article data-reveal><h3>${icon('window')}Kalipso</h3><p>The desktop terminal: WezTerm with a curated config, ${f.themes.length} live-switchable themes, gradients included, and FiraCode Nerd Font. It opens kalipso-cli in the folder you start it from. Nothing else to install.</p>
       <dl><dt>Linux x86_64</dt><dd class="ok">tested by hand</dd><dt>macOS, Apple silicon</dt><dd>built in CI, not yet tried by hand</dd><dt>Windows x86_64</dt><dd>built in CI, not yet tried by hand</dd></dl></article>
     <article data-reveal><h3>${icon('terminal')}kalipso-cli</h3><p>The IDE itself, in any terminal: project files, git changes and history, an editor that highlights over ${LANGUAGE_COUNT} languages and previews Markdown, SVG and images, language servers, and as many sessions of Claude Code, eleven other coding agents and terminals as you like.</p>
       <dl><dt>Linux x86_64</dt><dd class="ok">tested by hand</dd><dt>macOS, Apple silicon</dt><dd class="ok">test suite passes</dd><dt>Windows</dt><dd>through WSL</dd></dl></article>

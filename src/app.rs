@@ -4206,8 +4206,10 @@ impl App {
                 match self.claude.on_mouse(mouse) {
                     Ok(Some(number)) => {
                         let name = self.claude.name(number).unwrap_or_default();
+                        // By its place, as its title shows it: the double click made it active.
+                        let place = self.claude.active + 1;
                         let title =
-                            format!("Rename tab {number} to (empty for its program's title)");
+                            format!("Rename tab {place} to (empty for its program's title)");
                         self.modal = Some(Modal::input(title, &name, Then::RenameTab(number)));
                     }
                     Ok(None) => {}

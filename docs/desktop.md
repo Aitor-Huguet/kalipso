@@ -1,7 +1,7 @@
 # Kalipso desktop
 
 Kalipso is [WezTerm](https://wezterm.org) packaged with
-[this configuration](https://github.com/alexcolls/wezterm-config), ten live-switchable themes and
+[this configuration](https://github.com/alexcolls/wezterm-config), twenty live-switchable themes and
 FiraCode Nerd Font. It opens [kalipso-cli](cli.md) in the folder you start it from, or your login
 shell if kalipso-cli isn't installed. On Windows it opens PowerShell.
 
@@ -20,7 +20,8 @@ in the same folder. See [Updates](installation.md#updates).
 
 They are documented in the
 [wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings). Its shell, prompt and
-git settings aren't part of Kalipso.
+git settings aren't part of Kalipso. Alt+1 to Alt+0 switch its ten themes; kalipso-cli's
+[Theme popover](cli.md) has ten more, five of them gradients, which the window draws behind the text.
 
 Kalipso already passes the Alt keys through to [kalipso-cli](cli.md) while it runs, whose own keys
 are in [Keyboard shortcuts](keys.md). The window adds:
