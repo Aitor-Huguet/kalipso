@@ -55,6 +55,25 @@ Drag a tab onto another to put it there. A double click names a tab, in place of
 title (`3 server`, say); an empty name gives the title back. The name is saved with the session,
 so it comes back when the project reopens.
 
+### What each agent is doing
+
+A mark at the end of each tab says what its agent is doing, so you can leave one working and see
+from another tab when it needs you:
+
+| Mark | The agent |
+|---|---|
+| `●` | is working |
+| `?` (on yellow) | waits on you: a question, a permission to run a command, a plan to approve, a login |
+| `✓` | has finished its task. The mark goes once you type in that tab |
+| `✗` | failed and stopped |
+
+Agents say it themselves through the Program Status Protocol (OSC 7501): Claude Code, Codex,
+Antigravity CLI, OpenCode 2, Qwen Code, Amp, Crush, Goose and Droid, in their recent versions. For the
+others, such as Cursor CLI, Kalipso guesses from the tab's output once you've typed there: `●` while
+it keeps coming, `✓` once it stops. A guess can't tell a question from a pause, so those tabs never
+show `?`. In the Kalipso window the [project tabs](desktop.md#several-projects-in-one-window) show
+the same marks for their agents.
+
 ### Installing an agent
 
 If the program isn't installed, its tab shows the agent's official installer and an **Install**

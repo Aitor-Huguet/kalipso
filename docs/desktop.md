@@ -33,7 +33,11 @@ window of its own instead. For a plain shell in the tab, with no project, press 
 welcome or pick its **Terminal** row.
 
 The tab bar shows up once there are two tabs. Each tab shows its number and its project, such as
-`1: tides` and `2: harbor`.
+`1: tides` and `2: harbor`, and then what its coding agents are doing: `●` while one works, `✓` when
+one has finished and you haven't typed in its tab since, `✗` when one failed. A yellow chip counts
+those waiting on you for an answer, a permission or a plan, `?2` for two, so `1: tides ● ?2` has
+work going on and two agents to answer. The marks are those of the
+[Terminal tabs](agents.md#what-each-agent-is-doing).
 
 ### Switch with AltGr: tap it, then the key
 
