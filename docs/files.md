@@ -34,8 +34,8 @@ the pane and shows it again, and Alt+Z gives it the whole window.
 ## The mouse
 
 As in VS Code, a **right-click** opens a menu with these commands, and the buttons at the top of
-the tab make files and folders, rename and delete. Buttons that don't fit the pane's width wait
-behind the **…** at the end of their row. A click opens a file or folds a folder, and a
+the tab make files and folders, rename, delete and refresh. Buttons that don't fit the pane's
+width wait behind the **…** at the end of their row. A click opens a file or folds a folder, and a
 double click on a file renames it. The click leaves the focus in Files, so Ctrl+C then Ctrl+V
 duplicates the file you clicked; click the editor to type in it. Ctrl+click picks rows, and
 commands then act on every picked row. Most terminals keep Shift+click for their own
@@ -71,4 +71,5 @@ Shift+Delete skips the Trash, and asks first.
   get icons.
 
 The tree follows the disk: files that agents or other programs make, move or delete show up by
-themselves. `R` refreshes it by hand.
+themselves, within a second, and their git marks within two. `R`, or the **Refresh** button, does
+both at once by hand.
