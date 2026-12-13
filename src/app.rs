@@ -643,7 +643,8 @@ impl App {
             ask_area: Rect::default(),
             ai_complete: false,
             opacity: DEFAULT_OPACITY,
-            in_window: std::env::var_os("KALIPSO_APP").is_some(),
+            // Off in tests, so they act the same inside the Kalipso window as outside it.
+            in_window: !cfg!(test) && std::env::var_os("KALIPSO_APP").is_some(),
             edge_sent: None,
             window_asks: 0,
             asked_ghost: None,
