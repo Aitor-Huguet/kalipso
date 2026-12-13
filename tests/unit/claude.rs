@@ -12,10 +12,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 fn dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kalipso-claude-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
+    crate::test_support::dir(&format!("claude-{name}"))
 }
 
 fn script(path: &Path, body: &str) {
@@ -279,7 +276,6 @@ fn a_tab_starts_its_conversation_under_its_id_and_resumes_a_saved_one() {
     );
     assert_ne!(id, new_id());
     assert!(is_id(&id) && !is_id("--dangerously-skip-permissions") && !is_id(""));
-    fs::remove_dir_all(&claude).unwrap();
 }
 
 #[test]

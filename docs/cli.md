@@ -65,8 +65,9 @@ marks the current one.
   tabs for next time. Also: the welcome (Alt+O); a new project (a folder made with `git init`)
   or a clone, both next to this one; run a task (package.json scripts with npm, pnpm, yarn or
   bun, cargo build/test/run/clippy, Makefile targets, justfile recipes) in a new terminal tab;
-  open the project in the file manager or copy its path; and the projects you worked in last,
-  with a ✓ on this one. Typing filters, as in every popover.
+  open the project in the file manager or copy its path; a new terminal tab; in the Kalipso window,
+  a new project tab or window on the welcome; and the projects you worked in last, with a ✓ on this
+  one. Typing filters, as in every popover.
 - **Keys**: the focused pane's keys. Enter runs one.
 - **Claude**: new terminal, Claude Code, Codex or other agent tabs, the model and effort new Claude
   tabs start with (Opus 5.5 at xhigh until you pick others), and whether Claude
@@ -76,10 +77,10 @@ marks the current one.
 - **Git**: commit, compare branches, open a pull request, review, cherry-pick. See [Git](git.md).
 - **Layout**: go to a pane, zoom, hide or show the Files and Terminal panes (a ✓ on those shown),
   and a layout: default (which also brings back hidden panes and ends a zoom), wide editor, wide
-  terminal, or editor and terminal half each. In the Kalipso window, also its splits (a terminal
-  above, below or on either side) and its opacity, from 40% to 100% (70% by default). Also
-  whether the Files pane shows dotfiles and ignored files, and whether the footer shows market
-  quotes.
+  terminal, or editor and terminal half each. In the Kalipso window, also full screen and back
+  (Alt+Enter), its splits (a terminal above, below or on either side) and its opacity, from 40% to
+  100% (70% by default). Also whether the Files pane shows dotfiles and ignored files, and whether
+  the footer shows market quotes.
 - **Theme**: themes and accent colors, tried out as you move over them. See [Themes](#themes).
 - **Stats**: files, lines by language, TODOs, problems in open files, commits, the latest tag,
   contributors, branches, stashes and the remote.
@@ -129,10 +130,10 @@ in [Keyboard shortcuts](keys.md).
 | Alt+←/→ | Previous / next tab, on into the next pane: past the last tab of Files comes the editor's first, past the terminal's last the Files tab. A pane with no tabs is one stop |
 | Alt+1…9 | The focused pane's first to ninth tab: Alt+2 in Files is Changes, Alt+3 in the terminal its third tab. In the Kalipso window only Alt+1…4, as Alt+5 to Alt+0 switch its themes |
 | Alt+Shift+←/→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split the window instead: see [Kalipso desktop](desktop.md#keys-and-themes) |
-| Alt+Z | Zoom the focused pane to full screen and back |
+| Alt+Z | Zoom the focused pane to the whole window, and back |
 | Ctrl+B | Hide / show the Files pane (not in the Terminal pane, where it goes to the tab's program). Going to Files shows it |
 | F1 | Every command, with its keys |
-| Alt+T / Alt+W | New / close a tab in the focused pane. In the Terminal pane, the new tab asks which agent or shell to run; in the editor it's a new file |
+| Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus. In the Terminal pane, the new tab asks which agent or shell to run; in the editor it's a new file |
 | Alt+PgUp / Alt+PgDn | Previous / next tab |
 | Alt+O | Open another folder: back to the welcome. With a tab open or unsaved changes, it asks first |
 | Alt+Home / Alt+End | The first tab (Files) / the last tab of the Terminal pane |

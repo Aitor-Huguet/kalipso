@@ -66,9 +66,7 @@ pub(crate) fn client(lock_dir: &Path) -> TcpStream {
 
 #[test]
 fn claude_connects_with_the_token_and_tool_calls_reach_the_app() {
-    let dir = std::env::temp_dir().join(format!("kalipso-ide-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::dir("ide");
     let mut exited = std::process::Command::new("true").spawn().unwrap();
     exited.wait().unwrap();
     let dead = |name| json!({"pid": exited.id(), "ideName": name}).to_string();
@@ -145,5 +143,4 @@ fn claude_connects_with_the_token_and_tool_calls_reach_the_app() {
 
     drop(ide);
     assert!(!lock.exists(), "the lock file goes with the app");
-    fs::remove_dir_all(&dir).unwrap();
 }

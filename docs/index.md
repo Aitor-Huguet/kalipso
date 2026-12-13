@@ -33,7 +33,8 @@ or the same one on another task or model, with that agent's skills, on its own b
   Haiku 5.5, and the other agents use their own models and providers.
 - **Their skills:** one popover lists every agent's skills, types one into the right tab, and turns
   it on or off in that agent's own settings.
-- **Sessions that come back:** reopen Kalipso and each agent picks up where it left off.
+- **Sessions that come back:** reopen Kalipso and each agent picks up where it left off, all but Amp,
+  which starts a new thread.
 
 Each agent runs unmodified, with your own login, settings and permission rules. See
 [Coding agents](agents.md) and the [team of agents](tutorials/03-agents.md) tutorial.

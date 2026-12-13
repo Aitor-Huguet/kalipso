@@ -20,6 +20,7 @@ environment variables it reads, and what it writes outside its own folder.
 |---|---|
 | `~/.config/kalipso/config.json` | The settings. Under `$XDG_CONFIG_HOME/kalipso` when that's set |
 | `~/.config/kalipso/sessions/` | One file per project: its open files and tabs, saved as they change |
+| `~/.config/kalipso/shell/zsh/` | The startup files zsh tabs start with: they run yours, then add the git branch to the prompt |
 | `~/.claude/ide/<port>.lock` | While kalipso-cli runs: how Claude Code finds the editor. Only your user can read it, and it's removed on quit |
 | `~/.local/bin/kalipso-cli` | The program. See [Installation](installation.md#uninstalling) for the Kalipso program's files |
 
@@ -40,8 +41,8 @@ default.
 | `claude_effort` | **Claude** popover: `low`, `medium`, `high`, `xhigh` or `max` | `"xhigh"` |
 | `ai_complete` | **Claude** popover: "Suggest code as you type" | `false` |
 | `show_hidden` | `.` in the Files tab, or the **Layout** popover | `true` |
-| `panes` | Dragging a border, Alt+Shift+←/→ or a layout: `{"files": …, "claude": …}`, each a share of the width | The default layout |
-| `opacity` | **Layout** popover, in the Kalipso window: 10 to 100 | `70` |
+| `panes` | Dragging a border, Alt+Shift+←/→ outside the Kalipso window, or a layout: `{"files": …, "claude": …}`, each a share of the width | The default layout |
+| `opacity` | **Layout** popover, in the Kalipso window: 40, 55, 70, 85 or 100, and by hand 10 to 100 | `70` |
 | `market_quotes` | **Layout** or **Markets** popover | `true` |
 | `market_timeframe` | **Markets** popover's tabs: `H1`, `H4`, `D1`, `WK`, `MN`, `QT`, `ST`, `YR`, `Y3`, `Y5` or `Y10` | `"D1"` |
 | `auto_update` | The version button's popover | `true` |
@@ -61,10 +62,13 @@ kalipso-cli reads:
 | `SHELL` | The program terminal tabs run, and the shell asked for an agent's `PATH` |
 | `PATH` | Where it looks for `git`, `gh`, `curl`, the agents and the language servers |
 | `TERM_PROGRAM` | `WezTerm` or `ghostty` turns on the Files pane's Nerd Font icons |
-| `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, shows icons and reopens a new window after an update |
+| `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, splits, new project tabs and windows, lets Alt+←/→ walk on into the splits, shows icons and reopens a new window after an update |
+| `KALIPSO_WELCOME` | Set by the window for a new project tab, and by Alt+O: kalipso-cli opens on the welcome, whatever folder it starts in |
 
-Every Terminal pane tab gets `TERM=xterm-256color`, `COLORTERM=truecolor`, and the
-`CLAUDE_CODE_SSE_PORT` and `ENABLE_IDE_INTEGRATION` that point Claude Code at the editor. zsh tabs
+Every Terminal pane tab gets `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=kalipso`,
+and the `CLAUDE_CODE_SSE_PORT` and `ENABLE_IDE_INTEGRATION` that point Claude Code at the editor. It
+loses `TMUX` and `TMUX_PANE`, as the tab is its program's terminal even when kalipso-cli runs in
+tmux. zsh tabs
 start with a `ZDOTDIR` of kalipso-cli's own, `~/.config/kalipso/shell/zsh`, whose files run yours and
 then add the git branch to the prompt, and bash tabs with a `PROMPT_COMMAND` that adds it. Language
 servers start without the Anthropic, OpenAI, xAI and OpenRouter API keys in their environment: see

@@ -36,7 +36,7 @@ r  Open a Claude Code tab that reviews the chosen changes
 ```
 
 It looks for bugs, edge cases, security problems and improvements, and only reports. Ask it to fix
-what it finds, or read on and commit.
+what it finds, or read on and commit. The review takes the focus: click **Changes** to come back.
 
 ## Let Claude write the commits
 
@@ -48,7 +48,7 @@ y  Make the commits it wrote, once you've read them
 Claude groups the changes into [Conventional Commits](https://www.conventionalcommits.org/), one per
 feature, fix or refactor, with no `Co-Authored-By` lines or mentions of AI. They open in the editor
 first. `y` commits them with your own git, identity and hooks, each with only its own files, so
-anything else you staged stays staged.
+anything else you staged stays staged. Click **Changes** to come back from the editor.
 
 ## Open a pull request
 
@@ -59,8 +59,9 @@ P  Pick the branch to merge into
 y  Push the branch and open the pull request. n waits
 ```
 
-Claude writes a Conventional title and a body with Summary, Changes and Testing sections. Check it,
-then `y` pushes to `origin` and opens the pull request with `gh`.
+Claude writes a Conventional title and a body with Summary, Changes and Testing sections, in the
+editor. Check it, then `y` pushes to `origin` and opens the pull request with `gh`. Click **Changes**
+to come back.
 
 ## Look back
 
