@@ -7,7 +7,7 @@ local config = dofile(wezterm.config_dir .. '/base.lua')
 config.font_dirs = { 'fonts' } -- Relative to this file.
 config.check_for_updates = false -- It would point at WezTerm's releases, not Kalipso's.
 config.default_prog = nil -- The login shell. /bin/bash isn't everywhere.
--- The padding over and under kalipso-cli is worked out from the window's height, see `fit`.
+-- The padding around kalipso-cli is worked out from the window's size, see `fit`.
 -- Lets kalipso-cli tell Shift+Enter from Enter, for new lines in Claude. Only programs that ask get it.
 config.enable_kitty_keyboard = true
 
@@ -82,21 +82,28 @@ end
 -- borders and under its footer. It's split evenly between the two, and is at least `least`
 -- pixels on each: as many rows as fit with that, and a little room at both edges. A fixed padding
 -- would put the leftover under the footer. The tab bar is a row high, so it changes nothing.
+-- The sides get as many columns as leave them closest to that margin, also split evenly.
 local least = 4
 local function fit(window, pane)
   local dims = pane:get_dimensions()
-  if not config.window_padding or dims.viewport_rows == 0 then
+  if not config.window_padding or dims.viewport_rows == 0 or dims.cols == 0 then
     return
   end
+  local size = window:get_dimensions()
   local row = dims.pixel_height / dims.viewport_rows
-  local height = window:get_dimensions().pixel_height
-  local left = math.floor((height - 2 * least) % row) + 2 * least
-  local top, bottom = left // 2, left - left // 2
+  local spare = math.floor((size.pixel_height - 2 * least) % row) + 2 * least
+  local top, bottom = spare // 2, spare - spare // 2
+  local column = dims.pixel_width / dims.cols
+  local columns = math.floor((size.pixel_width - 2 * top) / column + 0.5)
+  spare = math.floor(size.pixel_width - columns * column)
+  if spare < 2 * least then
+    spare = math.floor(spare + column)
+  end
+  local left, right = spare // 2, spare - spare // 2
   local overrides = window:get_config_overrides() or {}
   local now = overrides.window_padding or {}
-  if now.top ~= top or now.bottom ~= bottom then
-    local padding = config.window_padding
-    overrides.window_padding = { left = padding.left, right = padding.right, top = top, bottom = bottom }
+  if now.top ~= top or now.bottom ~= bottom or now.left ~= left or now.right ~= right then
+    overrides.window_padding = { left = left, right = right, top = top, bottom = bottom }
     window:set_config_overrides(overrides)
   end
 end
