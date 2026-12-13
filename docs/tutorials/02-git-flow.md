@@ -69,6 +69,6 @@ Enter  Show a commit and its diff
 
 History draws every branch, remote branch and tag as a colored graph, with `◉` on HEAD. From there,
 `t` tags a commit, `p` cherry-picks it, `v` reverts it and `b` starts a branch at it. Each asks
-first. Every key is in [Using kalipso-cli](../cli.md#files-pane).
+first. Every key is in [Git](../git.md).
 
 Next: [A team of agents](03-agents.md).

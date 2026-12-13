@@ -107,7 +107,7 @@ pub const COMMANDS: &[Command] = &[
         Popover::Project,
     ),
     popover("Show the keys for the focused pane", Popover::Keys),
-    popover("Claude pane: new tabs, model and effort", Popover::Claude),
+    popover("Claude: new tabs, model and effort", Popover::Claude),
     popover(
         "Skills: every agent's, on or off, into a tab",
         Popover::Skills,
@@ -230,13 +230,13 @@ pub const COMMANDS: &[Command] = &[
         &[(Char('t'), ALT)],
     ),
     keys(
-        "Claude pane: scroll back (Esc leaves)",
+        "Terminal pane: scroll back (Esc leaves)",
         "Alt+S",
         Pane(Focus::Claude),
         &[(Char('s'), ALT)],
     ),
     keys(
-        "Claude pane: next tab",
+        "Terminal pane: next tab",
         "Shift+→",
         Pane(Focus::Claude),
         &[(KeyCode::Right, SHIFT)],
@@ -500,7 +500,7 @@ pub const FOOTER: [(&str, &str); 10] = [
     ("Keys", "Show the keys for the focused pane"),
     ("Find", "Find a file by name"),
     ("Search", "Search the project's text"),
-    ("Claude", "Claude pane: new tabs, model and effort"),
+    ("Claude", "Claude: new tabs, model and effort"),
     ("Skills", "Skills: every agent's, on or off, into a tab"),
     ("Git", "Git: commit, compare, pull request, review"),
     ("Layout", "Layout: panes, zoom and hidden files"),

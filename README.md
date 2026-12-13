@@ -83,9 +83,10 @@ Claude plan or an API key, which Kalipso never sees. New releases install themse
 yes, so there's nothing to run again.
 
 Also useful: `git` for the Git tabs, the [GitHub CLI](https://cli.github.com/) (`gh`) for pull
-requests, and [language servers](docs/language-servers.md) for go to definition. To build from
-source you need Rust 1.89 or newer. See [Installation](docs/installation.md) for manual installs,
-updates and uninstalling.
+requests, and [language servers](docs/language-servers.md) for go to definition: see
+[What else you need](docs/installation.md#what-else-you-need). To build from source you need Rust
+1.89 or newer. See [Installation](docs/installation.md) for manual installs, updates and
+uninstalling.
 
 ## Keys to know
 
@@ -108,7 +109,7 @@ updates and uninstalling.
 Ctrl+P, Alt+F and Ctrl+B work everywhere but the Terminal pane, where those keys are the agent's.
 The mouse works too: click to focus, drag a border to resize, drag tabs to reorder them,
 double-click a file or a tab to rename it, and click the footer's buttons. Every
-key is in [Using kalipso-cli](docs/cli.md#global-keys). If Alt keys don't arrive, see
+key is in [Keyboard shortcuts](docs/keys.md). If Alt keys don't arrive, see
 [Troubleshooting](docs/troubleshooting.md).
 
 ## Features
@@ -206,7 +207,7 @@ it and reopens in the same folder, with Claude's conversation intact.
 ## Not built yet
 
 Completion, hover and rename from language servers, editor splits, multi-cursor, a settings UI,
-mouse forwarding to the Terminal pane, and a Vim mode.
+mouse clicks for the Terminal pane's programs (the wheel reaches them), and a Vim mode.
 
 ## Documentation
 
@@ -214,13 +215,20 @@ Browse it at **<https://kalipso.sh/>**, or read the Markdown in [`docs/`](docs/)
 
 | Guide | Covers |
 |---|---|
-| [Installation](docs/installation.md) | Installers, updates, manual and source installs, uninstalling |
+| [Installation](docs/installation.md) | Installers, what else you need, updates, manual and source installs, uninstalling |
 | [Kalipso desktop](docs/desktop.md) | The desktop program, keys, themes, platform notes |
-| [Using kalipso-cli](docs/cli.md) | Panes, every key binding, editor, search, copying |
+| [Using kalipso-cli](docs/cli.md) | Opening and quitting, the panes, the footer and its popovers, themes, search |
+| [Editor](docs/editor.md) | Editing keys, previews and images, Ctrl+K and suggestions, Claude's proposed edits |
+| [Files pane](docs/files.md) | The tree: making, moving, renaming and deleting files |
+| [Git](docs/git.md) | Changes, History, commits and pull requests Claude writes, comparing branches |
+| [Coding agents](docs/agents.md) | The twelve agents, installing them, models, skills, sessions that come back |
+| [Keyboard shortcuts](docs/keys.md) | Every key, by where it works |
 | [Language servers](docs/language-servers.md) | Supported servers, consent, features |
-| [Troubleshooting](docs/troubleshooting.md) | Alt keys on macOS, WezTerm and tmux; Windows issues |
-| [Tutorials](docs/tutorials/) | Hands-on walks: a first session, commits, a team of agents with their own models and skills, settings |
-| [Development](docs/development.md) | Layout, tests, releases, the website |
+| [Settings and files](docs/configuration.md) | What's saved where, environment variables, network requests |
+| [Troubleshooting](docs/troubleshooting.md) | Alt keys, Shift+Enter, Claude's editor link, pictures, Windows |
+| [FAQ](docs/faq.md) | Short answers to what people ask first |
+| [Tutorials](docs/tutorials/) | Hands-on walks: a first session, commits, a team of agents, settings, asking in the editor, finding and reading |
+| [Development](docs/development.md) | How it fits together, recipes for agents and keys, tests, releases, the website |
 
 ## Security
 

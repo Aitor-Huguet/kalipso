@@ -22,7 +22,8 @@ They are documented in the
 [wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings). Its shell, prompt and
 git settings aren't part of Kalipso.
 
-Kalipso already passes the Alt keys through to [kalipso-cli](cli.md) while it runs, and adds:
+Kalipso already passes the Alt keys through to [kalipso-cli](cli.md) while it runs, whose own keys
+are in [Keyboard shortcuts](keys.md). The window adds:
 
 | Key | Action |
 |---|---|
