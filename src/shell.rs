@@ -56,6 +56,21 @@ pub fn hook(command: &mut CommandBuilder) {
     }
 }
 
+/// Makes this process the user's login shell, with the git branch in its prompt: the Kalipso
+/// window's shells, through `kalipso-cli --shell`, and the welcome's Terminal. Returns only if
+/// that fails.
+pub fn login() -> std::io::Error {
+    use std::os::unix::process::CommandExt;
+    let mut command = CommandBuilder::new_default_prog();
+    hook(&mut command);
+    let shell = command.get_shell();
+    let name = shell.rsplit('/').next().unwrap_or(&shell);
+    std::process::Command::new(&shell)
+        .arg0(format!("-{name}")) // A login shell, as WezTerm starts one.
+        .envs(command.iter_extra_env_as_str())
+        .exec()
+}
+
 /// Where zsh's startup files go: by kalipso-cli's settings, the user's own.
 fn zdotdir() -> PathBuf {
     let config = crate::lsp::default_config_path();

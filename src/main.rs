@@ -71,6 +71,14 @@ const DRAIN_BUDGET: Duration = Duration::from_millis(8);
 const CHANNEL_SIZE: usize = 32;
 
 fn main() -> ExitCode {
+    // The Kalipso window's shells start through here, for the git branch in their prompt.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--shell")
+    {
+        eprintln!("kalipso-cli: {}", shell::login());
+        return ExitCode::FAILURE;
+    }
     let resume = std::env::var_os(update::CONTINUE_VAR).is_some();
     let welcome = std::env::var_os(welcome::VAR).is_some();
     // SAFETY: no other thread has started yet. Removed so programs started from here don't pass
