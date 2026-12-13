@@ -128,6 +128,30 @@ if unix then
   end)
 end
 
+if wezterm.target_triple:find 'linux' then
+  -- AltGr+←/→ switch project tabs too. WezTerm hides AltGr from bindings and programs, so
+  -- AltGr+← comes as a plain ←, but its press can be bound: it readies ← and → for one switch,
+  -- for a moment. Any other key goes on as usual, as AltGr+2's @ does. Where Right Alt is a
+  -- plain Alt, as in US layouts, its ← comes with Alt and goes on to the Alt+← above.
+  -- ponytail: WezTerm never reports AltGr's release, so AltGr tapped alone and then ← within the
+  -- timeout switches too.
+  table.insert(config.keys, {
+    key = 'phys:RightAlt',
+    action = act.ActivateKeyTable {
+      name = 'altgr',
+      one_shot = true,
+      until_unknown = true,
+      replace_current = true, -- AltGr pressed twice readies one switch, not two.
+      timeout_milliseconds = 1500,
+    },
+  })
+  config.key_tables = config.key_tables or {}
+  config.key_tables.altgr = {
+    { key = 'LeftArrow', action = act.ActivateTabRelative(-1) },
+    { key = 'RightArrow', action = act.ActivateTabRelative(1) },
+  }
+end
+
 if wezterm.target_triple:find 'windows' then
   config.default_prog = { 'powershell.exe', '-NoLogo' }
 end
