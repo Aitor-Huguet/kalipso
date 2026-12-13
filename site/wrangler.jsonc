@@ -2,9 +2,13 @@
 {
   "name": "kalipso",
   "compatibility_date": "2026-12-01",
+  // Only the videos go through worker.ts, for the byte ranges Safari needs. The rest is served as is.
+  "main": "worker.ts",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/videos/*"]
   },
   "routes": [
     { "pattern": "kalipso.sh", "custom_domain": true },

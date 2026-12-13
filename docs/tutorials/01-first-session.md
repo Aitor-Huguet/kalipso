@@ -39,7 +39,7 @@ between two panes resizes them. If the Alt keys do nothing, see
 
 ```keys
 Ctrl+P  Find a file by fuzzy name
-"main"  Type part of its name
+"wave"  Type part of its name
 Enter  Open it in the editor
 ```
 
@@ -48,7 +48,7 @@ text of the whole project.
 
 ## Ask Claude about it
 
-Select a few lines in the editor with Shift and the arrows, then:
+Select a few lines in the editor with Shift and the arrows (Ctrl+G jumps to a line first), then:
 
 ```keys
 Alt+K  Mention the file and the selected lines in Claude's prompt
@@ -66,6 +66,7 @@ When Claude edits a file, it can show the change in an editor tab marked `(propo
 against the file as it is now.
 
 ```keys
+Alt+←  Go to the proposed tab, from Claude's
 Ctrl+S  Accept it, and Claude writes the file
 Alt+W  Reject it
 ```
@@ -77,7 +78,7 @@ the gutter marks lines that differ from git's HEAD: green added, yellow changed,
 
 ```keys
 Ctrl+Q  Quit. With unsaved files or open tabs it asks first
-Alt+O  Back to the welcome, to open another folder
+Alt+O  Back to the welcome, to open another folder. It asks first, since the Terminal pane's tabs close
 ```
 
 Open the same folder again and your files come back at their cursors, with the Terminal pane's tabs

@@ -15,9 +15,10 @@ Alt+2  Show its Changes tab
 Enter  Show a file's diff against HEAD
 ```
 
-Changes lists merge conflicts, staged files and the rest, like VS Code's Source Control. Each row has
-the file's name, its folder, the lines added and removed, and a status letter: `M` modified, `A`
-added, `D` deleted, `R` renamed, `U` untracked. The first row counts them all.
+The diff opens in the editor: click **Changes** to come back. Changes lists merge conflicts, staged
+files and the rest, like VS Code's Source Control. Each row has the file's name, its folder, the
+lines added and removed, and a status letter: `M` modified, `A` added, `D` deleted, `R` renamed, `U`
+untracked. The first row counts them all.
 
 ## Choose what goes in
 
@@ -27,6 +28,15 @@ a  Choose all files, or none
 ```
 
 With nothing chosen, the next steps take every changed file.
+
+## Ask for a review first
+
+```keys
+r  Open a Claude Code tab that reviews the chosen changes
+```
+
+It looks for bugs, edge cases, security problems and improvements, and only reports. Ask it to fix
+what it finds, or read on and commit.
 
 ## Let Claude write the commits
 
@@ -40,20 +50,13 @@ feature, fix or refactor, with no `Co-Authored-By` lines or mentions of AI. They
 first. `y` commits them with your own git, identity and hooks, each with only its own files, so
 anything else you staged stays staged.
 
-## Ask for a review first
-
-```keys
-r  Open a Claude Code tab that reviews the chosen changes
-```
-
-It looks for bugs, edge cases, security problems and improvements, and only reports. Ask it to fix
-what it finds.
-
 ## Open a pull request
+
+From a branch, such as `feat/hours` in the video:
 
 ```keys
 P  Pick the branch to merge into
-y  Push the branch and open the pull request
+y  Push the branch and open the pull request. n waits
 ```
 
 Claude writes a Conventional title and a body with Summary, Changes and Testing sections. Check it,
@@ -63,6 +66,7 @@ then `y` pushes to `origin` and opens the pull request with `gh`.
 
 ```keys
 Shift+→  Switch to the History tab
+Alt+Z  Zoom it, to see the whole graph. Alt+Z again comes back
 Enter  Show a commit and its diff
 /  Find a commit by hash, name, message or author
 ```

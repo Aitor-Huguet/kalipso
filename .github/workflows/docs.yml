@@ -1,13 +1,13 @@
 name: Docs
 
-# The website is built from docs/ by site/build.ts, which also reads the themes, the coding agents and
-# the version from the Rust code, so changes to those rebuild it too.
+# The website is built from docs/ by site/build.ts, which also reads the themes, the coding agents, the
+# footer's popovers and the version from the Rust code, so changes to those rebuild it too.
 on:
   push:
     branches: [main]
-    paths: [docs/**, site/**, src/theme.rs, src/claude.rs, Cargo.toml, .github/workflows/docs.yml]
+    paths: [docs/**, site/**, src/theme.rs, src/claude.rs, src/commands.rs, src/app.rs, src/skills.rs, Cargo.toml, .github/workflows/docs.yml]
   pull_request:
-    paths: [docs/**, site/**, src/theme.rs, src/claude.rs, Cargo.toml, .github/workflows/docs.yml]
+    paths: [docs/**, site/**, src/theme.rs, src/claude.rs, src/commands.rs, src/app.rs, src/skills.rs, Cargo.toml, .github/workflows/docs.yml]
 
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # The Stats popover counts the commits.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
