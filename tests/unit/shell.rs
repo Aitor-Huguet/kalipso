@@ -160,6 +160,10 @@ fn shells_get_the_hook_and_zsh_its_startup_files() {
             Some("history -a\neval \"$KALIPSO_PROMPT\"")
         );
         assert_eq!(env("KALIPSO_PROMPT").as_deref(), Some(BASH));
+        // A bash hooked already, as the window's are, is hooked once.
+        let mut again = command.clone();
+        hook(&mut again);
+        assert_eq!(again, command);
     }
 
     let mut command = CommandBuilder::new_default_prog();

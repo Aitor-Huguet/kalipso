@@ -219,7 +219,7 @@ pub fn shell() -> io::Error {
     if let Some(name) = shell.file_name() {
         let _ = execute!(io::stdout(), SetTitle(name.to_string_lossy()));
     }
-    Command::new(shell).arg("-l").exec() // A login shell, as the window's other tabs start.
+    crate::shell::login()
 }
 
 /// The home folder, as `canonicalize` gives it, so the projects' paths start with it.

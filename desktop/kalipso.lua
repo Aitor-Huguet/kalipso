@@ -6,7 +6,13 @@ local config = dofile(wezterm.config_dir .. '/base.lua')
 
 config.font_dirs = { 'fonts' } -- Relative to this file.
 config.check_for_updates = false -- It would point at WezTerm's releases, not Kalipso's.
-config.default_prog = nil -- The login shell. /bin/bash isn't everywhere.
+-- The login shell, through kalipso-cli, which puts the git branch in its prompt as in its Terminal
+-- tabs. Without kalipso-cli, just the login shell. /bin/bash isn't everywhere.
+config.default_prog = {
+  'sh',
+  '-c',
+  'k=$HOME/.local/bin/kalipso-cli; [ -x "$k" ] || k=$(command -v kalipso-cli) && exec "$k" --shell; exec "${SHELL:-/bin/sh}" -l',
+}
 -- The padding around kalipso-cli is worked out from the window's size, see `fit`.
 -- Lets kalipso-cli tell Shift+Enter from Enter, for new lines in Claude. Only programs that ask get it.
 config.enable_kitty_keyboard = true
