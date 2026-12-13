@@ -221,6 +221,8 @@ if wezterm.target_triple:find 'linux' then
   -- AltGr+← comes as a plain ←, but its press can be bound: it readies ← and → for one switch,
   -- for a moment. Any other key goes on as usual, as AltGr+2's @ does. Where Right Alt is a
   -- plain Alt, as in US layouts, its ← comes with Alt and goes on to the Alt+← above.
+  -- AltGr tapped, then 1…9 goes to that tab: held, AltGr turns the digits into | @ # and the
+  -- like, which still type.
   -- ponytail: WezTerm never reports AltGr's release, so AltGr tapped alone and then ← within the
   -- timeout switches too.
   table.insert(config.keys, {
@@ -238,6 +240,9 @@ if wezterm.target_triple:find 'linux' then
     { key = 'LeftArrow', action = act.ActivateTabRelative(-1) },
     { key = 'RightArrow', action = act.ActivateTabRelative(1) },
   }
+  for number = 1, 9 do
+    table.insert(config.key_tables.altgr, { key = tostring(number), action = act.ActivateTab(number - 1) })
+  end
 end
 
 if wezterm.target_triple:find 'windows' then
