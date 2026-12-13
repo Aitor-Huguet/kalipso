@@ -45,7 +45,9 @@ Alt+1…9 go to a tab of the focused pane. Kalipso remembers the sizes.
 
 Drag an editor or Terminal tab onto another to put it there. A double click on an editor tab
 renames its file, and on a Terminal tab names the tab, in place of its program's title (empty
-gives that back); the name is kept with the tab when the project reopens.
+gives that back); the name is kept with the tab when the project reopens. A Terminal tab's
+number is its place in the row, as Alt+1…9 count, so the numbers close up as tabs open, close
+and move.
 
 The project's name sits in the middle of the editor's top border.
 
@@ -108,11 +110,12 @@ opens a popover to turn the hourly update check off. When an update is ready, th
 
 ## Themes
 
-The footer's **Theme** popover, or "Change the theme or the accent color" in F1, picks one of the
-Kalipso window's ten themes, or your terminal's own colors, and an accent color for the focused pane
+The footer's **Theme** popover, or "Change the theme or the accent color" in F1, picks one of twenty
+themes, five of them gradients, or your terminal's own colors, and an accent color for the focused pane
 and the selection. Themes set the terminal's own colors, so they work in most terminals and color
 Claude Code and shells too. Kalipso remembers both, and gives the terminal its own colors back when
-it quits. In the Kalipso window, Alt+5 to Alt+0 still switch the window's own themes. Choose
+it quits. The Kalipso window draws a gradient behind the text; other terminals get its middle color.
+In the Kalipso window, Alt+5 to Alt+0 still switch the window's own ten themes. Choose
 "Terminal's own" here to let them show through.
 
 ## Global keys
