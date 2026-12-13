@@ -346,6 +346,29 @@ fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16)) {
 }
 
 #[test]
+fn terminal_tabs_are_numbered_by_place_as_they_open_and_close() {
+    let mut app = test_app();
+    screen_text(&mut app); // The first draw starts tab 1.
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.set_focus(Focus::Claude);
+    assert!(screen_text(&mut app).contains("3 terminal"));
+    app.claude.active = 1;
+    app.claude.close_tab();
+    let screen = screen_text(&mut app);
+    assert!(
+        screen.contains("2 terminal") && !screen.contains("3 terminal"),
+        "the tab after the closed one takes its number"
+    );
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    let screen = screen_text(&mut app);
+    assert!(
+        screen.contains("3 terminal") && !screen.contains("4 terminal"),
+        "a new tab takes the next place, not the next number ever used"
+    );
+}
+
+#[test]
 fn alt_t_opens_a_tab_that_asks_what_to_run_in_it_and_shift_arrows_switch_tabs() {
     use crate::term::Tab;
     let mut app = test_app();
@@ -3205,15 +3228,20 @@ fn a_double_click_renames_a_tab_and_a_tab_dropped_on_another_takes_its_place() {
     mouse(&mut app, Up(Left), two);
     let numbers: Vec<u64> = app.claude.programs().iter().map(|tab| tab.number).collect();
     assert_eq!(numbers, [1, 3, 2]);
-    let three = find_on_screen(&mut app, "3 terminal");
-    click(&mut app, three);
-    click(&mut app, three);
+    // The titles number tabs by place, so the moved tab is now 2 and the one it passed is 3.
+    let (two, three) = (
+        find_on_screen(&mut app, "2 terminal"),
+        find_on_screen(&mut app, "3 terminal"),
+    );
+    assert!(two.0 < three.0, "numbered left to right: {two:?} {three:?}");
+    click(&mut app, two);
+    click(&mut app, two);
     assert!(
-        matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 3 to"))
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 2 to"))
     );
     type_text(&mut app, "server");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-    assert!(screen_text(&mut app).contains("3 server"));
+    assert!(screen_text(&mut app).contains("2 server"));
     app.handle(Event::Tick);
     let path = session::file(&app.servers.config_path, &app.root);
     let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
