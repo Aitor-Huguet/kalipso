@@ -39,5 +39,8 @@ Completion, hover and rename are not built yet.
 
 - **"No language server found"** means none for that file is on kalipso-cli's `PATH`. Install one from
   the table, then press F12 again.
-- **No prompt, no result:** the file's extension may not be in the table above, or the server may
-  still be indexing the project. rust-analyzer and clangd can take a while on a large one.
+- **"No language server is known for this kind of file"** means its extension isn't in the table
+  above.
+- **No prompt, no result:** the file may be new and unsaved, which no server can take until it's
+  saved, or the server may still be indexing the project. rust-analyzer and clangd can take a while
+  on a large one.

@@ -16,8 +16,7 @@ fn an_svg_is_drawn_in_its_own_shape() {
 
 #[test]
 fn a_figure_is_as_wide_as_asked_or_as_it_is_but_fits_its_room() {
-    let dir = std::env::temp_dir().join(format!("kalipso-figure-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::dir("figure");
     let png = dir.join("wide.png");
     RgbaImage::new(400, 100).save(&png).unwrap();
     let svg = dir.join("logo.svg");
@@ -36,5 +35,4 @@ fn a_figure_is_as_wide_as_asked_or_as_it_is_but_fits_its_room() {
         figure(&dir, None, 10, 1 << 20).is_err(),
         "a folder isn't a picture"
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }

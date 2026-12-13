@@ -17,7 +17,7 @@ These work in every pane, including inside the Terminal pane's agents and shells
 | Alt+← / Alt+→ | Previous / next tab, on into the next pane: Files, Changes, History, the editor's files, the Terminal pane's tabs, and round |
 | Alt+1…9 | The focused pane's first to ninth tab. In the Kalipso window only Alt+1…4, as Alt+5 to Alt+0 switch its themes |
 | Alt+PgUp / Alt+PgDn | Previous / next tab in the focused pane |
-| Alt+T / Alt+W | New / close a tab in the focused pane |
+| Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus |
 | Alt+Home / Alt+End | The first tab, in the Files pane / the last tab, in the Terminal pane |
 | Alt+Shift+← / Alt+Shift+→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split it instead |
 | Alt+Z | Zoom the focused pane to full screen, and back |
@@ -94,7 +94,10 @@ While comparing two branches:
 | Enter or click | Show the commit, or how the file changed |
 | `p` | Cherry-pick the commit onto the current branch |
 | `g` | Take the file as it is on the compared branch |
+| `o` | Open the file |
 | `P` / `r` | Pull request / review for these branches |
+| `b` | Compare other branches |
+| `R` | Read the comparison again |
 | Esc | Back to the uncommitted changes |
 
 ## History tab
@@ -181,6 +184,7 @@ The desktop program adds keys of its own. The splits and tabs are also in F1, an
 | AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |
 | Ctrl+Shift+1 … 9 | Project tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard |
 | Alt+5 … Alt+0 | Its themes |
+| Alt+Enter | Maximize the window, or restore it |
 
 More in [Kalipso desktop](desktop.md#keys-and-themes) and the
 [wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings).

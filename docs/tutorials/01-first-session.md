@@ -25,7 +25,7 @@ then asks you to log in.
 ```keys
 Alt+→  The next tab: past a pane's last tab, the next pane's first
 Alt+←  The previous tab: past a pane's first tab, the previous pane's last
-Alt+1  The focused pane's first tab. Alt+2 its second, and so on up to Alt+9
+Alt+1  The focused pane's first tab. Alt+2 its second, and so on: up to Alt+9, or Alt+4 in the Kalipso window
 Alt+Z  Zoom the focused pane to the whole screen, and back
 ```
 
