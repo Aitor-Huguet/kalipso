@@ -39,6 +39,31 @@ pub fn recent(config: &Path) -> Vec<PathBuf> {
     found.into_iter().map(|(_, root)| root).collect()
 }
 
+/// Where the Kalipso window keeps its tabs, next to Kalipso's settings file, `config`. Its
+/// `desktop/kalipso.lua` writes it as they change and reopens them from it. A list of windows,
+/// each `{"active": index, "tabs": [{"pane": id, "root": folder, "unsaved": bool} or
+/// {"pane": id, "cwd": folder}]}`: a project tab or a shell's.
+pub fn window_file(config: &Path) -> PathBuf {
+    config.with_file_name("window.json")
+}
+
+/// The Kalipso window's tabs but the one whose pane is `pane`, as it saved them: each one's
+/// project, `None` for a shell, and whether it has unsaved files. Empty without a record.
+pub fn other_tabs(config: &Path, pane: u64) -> Vec<(Option<PathBuf>, bool)> {
+    let saved: Value = (fs::read(window_file(config)).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    let windows = saved.as_array().map_or(&[][..], Vec::as_slice);
+    (windows.iter())
+        .flat_map(|window| window["tabs"].as_array().map_or(&[][..], Vec::as_slice))
+        .filter(|tab| tab["pane"].as_u64() != Some(pane))
+        .map(|tab| {
+            let root = tab["root"].as_str().map(PathBuf::from);
+            (root, tab["unsaved"] == true)
+        })
+        .collect()
+}
+
 /// What's open now in `root`.
 pub fn save(root: &Path, editor: &Editor, terms: &Terminals) -> Value {
     let (files, file) = editor.saved();

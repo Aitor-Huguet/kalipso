@@ -16,9 +16,11 @@ config.enable_kitty_keyboard = true
 --   KALIPSO_THEME    the theme kalipso-cli wears, for the window's other panes, its splits, to
 --                    wear it too: the number of one of base.lua's, 0 for none, or else its
 --                    colors, background, foreground and cursor, then a gradient's from the top.
---   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next` or `previous`, then a
---                    count, so asking the same again is still a change.
+--   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next`, `previous` or `quit`
+--                    (all the tabs), then a count, so asking the same again is still a change.
 --   KALIPSO_EDGE     `first` or `last` when Alt+← or Alt+→ would walk out of its tabs.
+--   KALIPSO_ROOT     its project's folder, and KALIPSO_UNSAVED `1` while it has unsaved files,
+--                    for the tabs the windows keep, see `remember`.
 -- Opacity and theme are also read on each status update: one set as the window opens comes
 -- before it listens.
 local themes = {} -- The theme each window was given last, to give it only once.
@@ -141,7 +143,72 @@ local welcome = {
   set_environment_variables = { KALIPSO_WELCOME = '1' },
 }
 
-wezterm.on('update-status', follow)
+-- The tabs of Kalipso's windows, kept for its next start: kalipso-cli's `session::window_file`,
+-- next to its settings. A list of windows, each with its tabs and which one is active. A project
+-- tab is kept by its folder, which its kalipso-cli tells, and a shell's by where it is. A tab on
+-- the welcome isn't kept. kalipso-cli's Ctrl+Q reads it too, for the other tabs.
+local config_home = os.getenv 'XDG_CONFIG_HOME'
+if not config_home or config_home == '' then
+  config_home = wezterm.home_dir .. '/.config'
+end
+local record = config_home .. '/kalipso/window.json'
+local written -- What was last written, to write only changes.
+local leaving -- Set when kalipso-cli quits them all, to keep the tabs they were.
+
+-- Writes down the tabs as they are now. Run on status updates, about once a second, so a tab
+-- closed is dropped and the tabs a closed window had stay written.
+-- ponytail: kalipso-cli clears its user vars just before it exits, so a tab written down in that
+-- moment is kept as a shell in its folder. Telling kalipso-cli's process apart would fix it.
+local function remember()
+  if not unix or leaving then
+    return
+  end
+  local windows = {}
+  for _, window in ipairs(wezterm.mux.all_windows()) do
+    local tabs, active = {}, 0
+    for _, info in ipairs(window:tabs_with_info()) do
+      local tab -- Nil for a shell, false for a tab on the welcome.
+      for _, pane in ipairs(info.tab:panes()) do
+        local vars = pane:get_user_vars()
+        if (vars.KALIPSO_ROOT or '') ~= '' then
+          local unsaved = vars.KALIPSO_UNSAVED == '1'
+          tab = { pane = pane:pane_id(), root = vars.KALIPSO_ROOT, unsaved = unsaved }
+        elseif vars.KALIPSO == '1' and tab == nil then
+          tab = false
+        end
+      end
+      if tab == nil then
+        local pane = info.tab:active_pane()
+        local cwd = pane:get_current_working_dir()
+        tab = cwd and { pane = pane:pane_id(), cwd = cwd.file_path }
+      end
+      if tab then
+        tabs[#tabs + 1] = tab
+        if info.is_active then
+          active = #tabs - 1
+        end
+      end
+    end
+    if #tabs > 0 then
+      windows[#windows + 1] = { active = active, tabs = tabs }
+    end
+  end
+  local json = wezterm.json_encode(windows)
+  local file = json ~= written and io.open(record .. '.tmp', 'w')
+  if file then
+    file:write(json)
+    file:close()
+    os.rename(record .. '.tmp', record)
+    written = json
+  end
+end
+
+wezterm.on('update-status', function(window, pane)
+  follow(window, pane)
+  remember()
+  -- WezTerm only runs update-status again, a second later, once a status is set.
+  window:set_right_status ''
+end)
 wezterm.on('user-var-changed', function(window, pane, name, value)
   follow(window, pane)
   if name ~= 'KALIPSO_DO' then
@@ -154,6 +221,17 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
     window:perform_action(act.SpawnCommandInNewTab(welcome), pane)
   elseif what == 'window' and unix then
     window:perform_action(act.SpawnCommandInNewWindow(welcome), pane)
+  elseif what == 'quit' and unix then
+    -- Kalipso quit from one of its tabs, which has asked about unsaved files. Their sessions are
+    -- saved as they change, so this only keeps the tabs and closes them, with no WezTerm prompt.
+    remember()
+    leaving = true
+    for _, each in ipairs(wezterm.mux.all_windows()) do
+      local gui = each:gui_window()
+      for _ = 1, gui and #each:tabs() or 0 do
+        gui:perform_action(act.CloseCurrentTab { confirm = false }, gui:active_pane())
+      end
+    end
   elseif what == 'next' or what == 'previous' then
     window:perform_action(act.ActivateTabRelative(what == 'next' and 1 or -1), pane)
   end
@@ -212,6 +290,47 @@ if unix then
     if button == 'Left' then
       window:perform_action(act.SpawnCommandInNewTab(welcome), pane)
       return false
+    end
+  end)
+
+  -- Started with no project, as from its icon, Kalipso reopens the tabs it had when it closed,
+  -- each project in its folder, where kalipso-cli reopens the rest of its session. Those whose
+  -- folder is gone are left out. Otherwise, or with nothing kept, it opens as asked.
+  wezterm.on('gui-startup', function(cmd)
+    local cwd = cmd and cmd.cwd
+    local saved = {}
+    local file = (not cwd or cwd == wezterm.home_dir or cwd == '/') and io.open(record)
+    if file then
+      local ok, windows = pcall(wezterm.json_parse, file:read 'a')
+      file:close()
+      saved = ok and type(windows) == 'table' and windows or {}
+    end
+    local opened = false
+    for _, kept in ipairs(saved) do
+      local window
+      for _, tab in ipairs(kept.tabs or {}) do
+        local dir = tab.root or tab.cwd
+        if type(dir) == 'string' and pcall(wezterm.read_dir, dir) then
+          local spawn = { cwd = dir } -- A shell.
+          if tab.root then
+            spawn.args = { 'sh', '-c', 'PATH="$HOME/.local/bin:$PATH" exec kalipso-cli "$1"', 'sh', dir }
+          end
+          if window then
+            window:spawn_tab(spawn)
+          else
+            _, _, window = wezterm.mux.spawn_window(spawn)
+          end
+        end
+      end
+      if window then
+        local tabs = window:tabs()
+        local active = tabs[(tonumber(kept.active) or 0) + 1] or tabs[1]
+        active:activate()
+        opened = true
+      end
+    end
+    if not opened then
+      wezterm.mux.spawn_window(cmd or {})
     end
   end)
 end

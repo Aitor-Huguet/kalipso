@@ -3151,6 +3151,11 @@ fn the_kalipso_window_hears_where_alt_arrows_leave_and_what_to_open() {
     assert!(!app.to_terminal.contains("KALIPSO_EDGE"));
 
     app.in_window = true;
+    app.handle(Event::Tick); // Its first: where Alt+arrows leave, and nothing unsaved.
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::user_var("KALIPSO_UNSAVED", ""))
+    );
     app.to_terminal.clear();
     app.run_command(split);
     app.run_command(split);
@@ -3179,6 +3184,16 @@ fn the_kalipso_window_hears_where_alt_arrows_leave_and_what_to_open() {
     assert!(
         app.to_terminal
             .ends_with(&theme::user_var("KALIPSO_EDGE", "first"))
+    );
+
+    // And whether it has unsaved files, which "Quit Kalipso" in its other tabs warns of.
+    app.to_terminal.clear();
+    app.set_focus(Focus::Editor);
+    app.editor.new_untitled();
+    type_text(&mut app, "x");
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::user_var("KALIPSO_UNSAVED", "1"))
     );
 }
 

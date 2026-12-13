@@ -92,6 +92,8 @@ const DEFAULT_OPACITY: u8 = 70;
 const AI_COMPLETE: &str = "Suggest code as you type (uses Claude quota)";
 /// Followed by a release's tag.
 const UPDATE_TO: &str = "Update and reopen: ";
+/// Ctrl+Q's choice in the Kalipso window with other tabs, followed by how many there are.
+const QUIT_ALL: &str = "Quit Kalipso: all ";
 /// The Files tab's right-click menu, in VS Code's order. The first four, paste and collapse
 /// also work with nothing selected, on the project root.
 const FILE_MENU: [&str; 15] = [
@@ -554,6 +556,9 @@ pub struct App {
     /// What the Kalipso window was last told of where Alt+←/→ would leave Kalipso, and how many
     /// times it was asked to do something, to tell each ask from the last.
     edge_sent: Option<&'static str>,
+    /// Whether the Kalipso window was last told there are unsaved files, which its other tabs'
+    /// "Quit Kalipso" warns of.
+    unsaved_sent: Option<bool>,
     window_asks: u32,
     asked_ghost: Option<(u64, editor::Ghost)>,
 }
@@ -646,6 +651,7 @@ impl App {
             // Off in tests, so they act the same inside the Kalipso window as outside it.
             in_window: !cfg!(test) && std::env::var_os("KALIPSO_APP").is_some(),
             edge_sent: None,
+            unsaved_sent: None,
             window_asks: 0,
             asked_ghost: None,
         }
@@ -3104,6 +3110,11 @@ impl App {
             self.edge_sent = Some(edge);
             self.to_terminal += &theme::user_var("KALIPSO_EDGE", edge);
         }
+        let unsaved = self.editor.has_unsaved();
+        if self.in_window && self.unsaved_sent != Some(unsaved) {
+            self.unsaved_sent = Some(unsaved);
+            self.to_terminal += &theme::user_var("KALIPSO_UNSAVED", if unsaved { "1" } else { "" });
+        }
     }
 
     /// Handles a key. A popup it opens goes by the button that runs the same key.
@@ -3216,7 +3227,7 @@ impl App {
             return true;
         }
         if key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('q') {
-            self.leave(Then::Quit);
+            self.quit();
             return true;
         }
         // Alt+Shift+←/→ moves the focused pane's border, or the editor's on that side.
@@ -3262,6 +3273,53 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    /// Ctrl+Q: quits, or in the Kalipso window with other tabs, asks whether to quit them too.
+    fn quit(&mut self) {
+        let others = self.other_tabs().len();
+        if others == 0 {
+            return self.leave(Then::Quit);
+        }
+        let items = vec![
+            format!("Quit {}: this tab", self.project_name()),
+            format!("{QUIT_ALL}{} tabs, to reopen them next time", others + 1),
+        ];
+        self.modal = Some(Modal::pick("Quit", items, Then::QuitTabs));
+    }
+
+    /// The Kalipso window's tabs but this one, as it saved them: see [`session::other_tabs`].
+    fn other_tabs(&self) -> Vec<(Option<PathBuf>, bool)> {
+        let pane = std::env::var("WEZTERM_PANE")
+            .ok()
+            .and_then(|pane| pane.parse().ok());
+        match pane {
+            Some(pane) if self.in_window => session::other_tabs(&self.servers.config_path, pane),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Closes the Kalipso window with all its tabs, which it reopens next time. Their sessions
+    /// are saved as they change, so it only asks first when some tab has unsaved files.
+    fn quit_all(&mut self) {
+        let mut unsaved: Vec<String> = (self.other_tabs().into_iter())
+            .filter(|(_, unsaved)| *unsaved)
+            .filter_map(|(root, _)| Some(root?.file_name()?.to_string_lossy().into_owned()))
+            .collect();
+        if self.editor.has_unsaved() {
+            unsaved.insert(0, self.project_name());
+        }
+        if unsaved.is_empty() {
+            return self.ask_window("quit");
+        }
+        let title = format!(
+            "Unsaved files in {} will be lost. Quit Kalipso?",
+            unsaved.join(", ")
+        );
+        self.modal = Some(Modal::Confirm {
+            title,
+            then: Then::QuitAll,
+        });
     }
 
     /// Quits, for good or to the welcome, asking first when that would lose unsaved files or tabs.
@@ -3868,6 +3926,10 @@ impl App {
         let text = |err: std::io::Error| err.to_string();
         match then {
             Then::Quit => self.should_quit = true,
+            Then::QuitTabs if value.starts_with(QUIT_ALL) => self.quit_all(),
+            Then::QuitTabs => self.leave(Then::Quit),
+            // The window closes this tab too, once it has heard.
+            Then::QuitAll => self.ask_window("quit"),
             Then::Switch(folder) => {
                 self.switch = Some(folder);
                 self.should_quit = true;

@@ -16,6 +16,7 @@ use crossterm::event::{
 };
 use crossterm::execute;
 use crossterm::style::Print;
+use crossterm::terminal::SetTitle;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -108,6 +109,14 @@ const DEPTH: usize = 3;
 /// The most folders listed at once, so the links stay in sight. Typing finds the others.
 const FOLDER_ROWS: usize = 10;
 
+/// What the welcome opens.
+#[derive(Debug, PartialEq)]
+pub enum Choice {
+    Folder(PathBuf),
+    /// A shell, the user's own, in this tab of the Kalipso window: no project.
+    Terminal,
+}
+
 /// One line of the list. `More` and `Heading` are never selected.
 #[derive(Debug, PartialEq)]
 enum Row {
@@ -117,6 +126,8 @@ enum Row {
     Nothing,
     /// How many more folders there are than `FOLDER_ROWS`.
     More(usize),
+    /// A shell instead, in the Kalipso window.
+    Terminal,
     /// A gap between groups, or a group's title.
     Heading(&'static str),
     /// One of `LINKS`.
@@ -133,11 +144,14 @@ struct Welcome {
     /// Where the list was drawn, for clicks.
     list_area: Rect,
     message: Option<String>,
+    /// Whether to offer a shell: in the Kalipso window, where kalipso-cli is a tab of its own.
+    /// Elsewhere quitting gives the shell it was started from back.
+    shell: bool,
 }
 
-/// Shows the welcome until a folder is picked, or `None` to quit. Reads the terminal's events
-/// itself, so it runs before anything else does.
-pub fn run(terminal: &mut DefaultTerminal, config: &Path) -> io::Result<Option<PathBuf>> {
+/// Shows the welcome until a folder or a shell is picked, or `None` to quit. Reads the terminal's
+/// events itself, so it runs before anything else does.
+pub fn run(terminal: &mut DefaultTerminal, config: &Path) -> io::Result<Option<Choice>> {
     let settings: Value = (fs::read(config).ok())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
@@ -171,7 +185,8 @@ pub fn run(terminal: &mut DefaultTerminal, config: &Path) -> io::Result<Option<P
             projects.push((repo, "git"));
         }
     }
-    let mut welcome = Welcome::new(home, projects);
+    let shell = env::var_os("KALIPSO_APP").is_some();
+    let mut welcome = Welcome::new(home, projects, shell);
     loop {
         terminal.draw(|frame| welcome.draw(frame))?;
         if let Break(choice) = welcome.handle(event::read()?) {
@@ -194,6 +209,17 @@ pub fn reexec(folder: Option<&Path>) -> io::Error {
         None => command.env(VAR, "1"),
     };
     command.exec()
+}
+
+/// Makes this terminal a shell, the user's own, where kalipso-cli was. Returns only if that fails.
+pub fn shell() -> io::Error {
+    let shell = (env::var_os("SHELL").filter(|shell| !shell.is_empty()))
+        .map_or_else(|| PathBuf::from("/bin/sh"), PathBuf::from);
+    // Named after it in the window's tabs, which still say Kalipso, as WezTerm names a shell's.
+    if let Some(name) = shell.file_name() {
+        let _ = execute!(io::stdout(), SetTitle(name.to_string_lossy()));
+    }
+    Command::new(shell).arg("-l").exec() // A login shell, as the window's other tabs start.
 }
 
 /// The home folder, as `canonicalize` gives it, so the projects' paths start with it.
@@ -282,7 +308,7 @@ fn candidates(
 }
 
 impl Welcome {
-    fn new(home: PathBuf, projects: Vec<(PathBuf, &'static str)>) -> Welcome {
+    fn new(home: PathBuf, projects: Vec<(PathBuf, &'static str)>, shell: bool) -> Welcome {
         let mut welcome = Welcome {
             home,
             projects,
@@ -291,6 +317,7 @@ impl Welcome {
             list: ListState::default(),
             list_area: Rect::default(),
             message: None,
+            shell,
         };
         welcome.refilter();
         welcome
@@ -309,13 +336,16 @@ impl Welcome {
         if more > 0 {
             self.rows.push(Row::More(more));
         }
+        if self.shell {
+            self.rows.push(Row::Terminal);
+        }
         self.rows
             .extend([Row::Heading(""), Row::Heading("Learn on kalipso.sh")]);
         self.rows.extend((0..LINKS.len()).map(Row::Link));
         self.list.select(Some(0));
     }
 
-    fn handle(&mut self, event: Event) -> ControlFlow<Option<PathBuf>> {
+    fn handle(&mut self, event: Event) -> ControlFlow<Option<Choice>> {
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => {
                 self.message = None;
@@ -328,6 +358,9 @@ impl Welcome {
                     KeyCode::Esc => return Break(None),
                     KeyCode::Char('q' | 'c') if key.modifiers == KeyModifiers::CONTROL => {
                         return Break(None);
+                    }
+                    KeyCode::Char('t') if key.modifiers == KeyModifiers::CONTROL && self.shell => {
+                        return Break(Some(Choice::Terminal));
                     }
                     KeyCode::Enter => return self.open(),
                     KeyCode::Tab => self.complete(),
@@ -384,10 +417,11 @@ impl Welcome {
         Some(index)
     }
 
-    /// Opens the selected row: a folder ends the welcome, a link opens in the browser.
-    fn open(&mut self) -> ControlFlow<Option<PathBuf>> {
+    /// Opens the selected row: a folder or the shell ends the welcome, a link opens in the browser.
+    fn open(&mut self) -> ControlFlow<Option<Choice>> {
         match &self.rows[self.list.selected().unwrap_or(0)] {
-            Row::Folder(path, _) => return Break(Some(path.clone())),
+            Row::Folder(path, _) => return Break(Some(Choice::Folder(path.clone()))),
+            Row::Terminal => return Break(Some(Choice::Terminal)),
             Row::Link(index) => {
                 let url = LINKS[*index].2;
                 self.message = Some(match term::open_url(url) {
@@ -478,12 +512,12 @@ impl Welcome {
             Some(message) => Line::from(Span::styled(message.clone(), muted)),
             None => {
                 let mut spans = Vec::new();
-                for (key, what) in [
-                    ("↑↓", "move"),
-                    ("Enter", "open"),
-                    ("Tab", "complete"),
-                    ("Esc", "quit"),
-                ] {
+                let mut keys = vec![("↑↓", "move"), ("Enter", "open"), ("Tab", "complete")];
+                if self.shell {
+                    keys.push(("Ctrl+T", "terminal"));
+                }
+                keys.push(("Esc", "quit"));
+                for (key, what) in keys {
                     spans.push(Span::styled(key, accent.add_modifier(Modifier::BOLD)));
                     spans.push(Span::raw(format!(" {what}  ")));
                 }
@@ -510,6 +544,10 @@ impl Welcome {
                 let text = format!("… and {more} more: type to find them");
                 (vec![Span::styled(text, muted)], "")
             }
+            Row::Terminal => (
+                vec![Span::raw("Terminal: just a shell, no project")],
+                "Ctrl+T",
+            ),
             Row::Heading(title) => {
                 let bold = Style::new().add_modifier(Modifier::BOLD);
                 return Line::from(Span::styled(*title, bold));
