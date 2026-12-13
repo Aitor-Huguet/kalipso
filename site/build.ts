@@ -3,6 +3,7 @@
 //   node build.ts            build once
 //   node build.ts --serve    serve dist/ on http://localhost:8000, rebuilding on every page load
 
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
@@ -74,8 +75,33 @@ function facts(): Facts {
     { label: 'Claude Code', program: 'claude', install: claudeInstall },
     ...agents,
   ].map((a, i) => ({ ...a, key: '123456789abcdefgh'[i] }));
+  // The footer, as kalipso-cli draws it: its buttons, and what their popovers list.
+  const commandsRs = read('src/commands.rs');
+  const list = commandsRs.slice(commandsRs.indexOf('pub const COMMANDS'), commandsRs.indexOf('\n];', commandsRs.indexOf('pub const COMMANDS')));
+  const commands = [...list.matchAll(/keys\(\s*"([^"]+)",\s*"([^"]*)",\s*(\w+(?:\([\w:]+\))?)/g)].map(([, name, keys, place]) => ({ name, keys, place }));
+  const kinds = new Map([...list.matchAll(/popover\(\s*"([^"]+)",\s*Popover::(\w+)/g)].map(([, name, kind]) => [name, kind.toLowerCase()]));
+  const footer = [...(commandsRs.match(/pub const FOOTER[^=]*= \[([\s\S]*?)\];/)?.[1] ?? '').matchAll(/\("([^"]+)", "([^"]+)"\)/g)].map(
+    ([, label, name]) => ({ label, pop: kinds.get(name) ?? '', name }),
+  );
+  const app = read('src/app.rs');
+  const text = Object.fromEntries([...app.matchAll(/^const (\w+): &str = "([^"]*)";/gm)].map(([, k, v]) => [k, v]));
+  const layouts = [...app.matchAll(/\("(Layout: [^"]+)", ([\d.]+), ([\d.]+)\)/g)].map(([, name, files, term]) => ({ name, files: +files, term: +term }));
+  const strings = (name: string) => claude.match(new RegExp(`pub const ${name}: \\[&str; \\d+\\] = \\[([^\\]]+)\\]`))?.[1].match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
+  const [, model = '', effort = ''] = claude.match(/pub const DEFAULT: \(&str, &str\) = \("([^"]+)", "([^"]+)"\)/) ?? [];
+  const specs = read('src/skills.rs');
+  const skills = specs
+    .slice(specs.indexOf('pub static SPECS'), specs.indexOf('\n];', specs.indexOf('pub static SPECS')))
+    .split('spec(')
+    .slice(1)
+    .map((spec) => ({ label: spec.match(/"[^"]*",\s*"([^"]+)"/)?.[1] ?? '', call: spec.match(/"([^"]*\{\}[^"]*)"/)?.[1].trim() ?? '' }));
   const problems = [
     !version && 'no version in Cargo.toml',
+    footer.length < 5 && 'no FOOTER in src/commands.rs',
+    commands.length < 20 && `${commands.length} COMMANDS in src/commands.rs, expected 20 or more`,
+    !layouts.length && 'no LAYOUTS in src/app.rs',
+    ['AI_COMPLETE', 'SHOW_FILES', 'SHOW_TERMINAL', 'SHOW_HIDDEN', 'SHOW_QUOTES', 'AUTO_UPDATE', 'ZOOM'].filter((k) => !text[k]).map((k) => `no ${k} in src/app.rs`).join(', '),
+    (!model || !strings('MODELS').includes(model) || !strings('EFFORTS').includes(effort)) && 'unreadable MODELS, EFFORTS or DEFAULT in src/claude.rs',
+    (skills.length < 5 || skills.some((s) => !s.label)) && 'unreadable SPECS in src/skills.rs',
     themes.length !== 10 && `${themes.length} themes in src/theme.rs, expected 10`,
     palette.length !== 16 && 'no 16-color PALETTE in src/theme.rs',
     (accents.length < 2 || accents.some((a) => !a.color)) && 'unreadable ACCENTS in src/theme.rs',
@@ -83,7 +109,69 @@ function facts(): Facts {
     !claudeInstall && 'no Claude Code INSTALL in src/claude.rs',
   ].filter(Boolean);
   if (problems.length) throw new Error(`build.ts can't read the code it describes: ${problems.join('; ')}`);
-  return { version, themes, accents, palette, agents: all };
+  return {
+    version,
+    themes,
+    accents,
+    palette,
+    agents: all,
+    footer,
+    commands,
+    text,
+    layouts,
+    models: strings('MODELS'),
+    efforts: strings('EFFORTS'),
+    model,
+    effort,
+    skills,
+    stats: stats(),
+  };
+}
+
+/** The Stats popover's rows for this repository, as src/stats.rs counts them: label, value, link. */
+function stats(): [string, string, string][] {
+  const git = (...args: string[]) => {
+    try {
+      return execFileSync('git', args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      return '';
+    }
+  };
+  // What git tracks, leaving out dotfiles, lock files, binary files and big ones.
+  const files = git('ls-files', '-z').split('\0').filter((p) => p && !p.split('/').some((part) => part.startsWith('.')) && !/\.lock$|-lock\./.test(p));
+  const kinds = new Map<string, number>();
+  let [lines, todos] = [0, 0];
+  for (const path of files) {
+    let body: string;
+    try {
+      body = readFileSync(join(REPO, path), 'utf8');
+    } catch {
+      continue; // Deleted but not yet committed.
+    }
+    if (body.length > 2 * 1024 * 1024 || body.includes('\0')) continue;
+    const n = body.split('\n').length - (body.endsWith('\n') ? 1 : 0);
+    const kind = extname(path).slice(1) || path.split('/').pop()!;
+    kinds.set(kind, (kinds.get(kind) ?? 0) + n);
+    lines += n;
+    todos += body.match(/\b(TODO|FIXME)\b/g)?.length ?? 0;
+  }
+  const shares = [...kinds].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4);
+  // The newest tag, even on another branch, as releases often are.
+  const tag = git('for-each-ref', '--sort=-v:refname', '--sort=-creatordate', '--count=1', '--format=%(refname:short)', 'refs/tags');
+  const head = git('log', '-1', '--format=%H%x00%h %s (%cs)').split('\0');
+  const num = (n: number | string) => Number(n).toLocaleString('en-US');
+  return [
+    ['Files', num(files.length), GITHUB],
+    ['Lines', num(lines), GITHUB],
+    ['Languages', shares.map(([k, n]) => `${k} ${Math.floor((n * 100) / Math.max(lines, 1))}%`).join(' · '), GITHUB],
+    ['TODO/FIXME', num(todos), `${GITHUB}/search?q=TODO+OR+FIXME&type=code`],
+    ['Commits', num(git('rev-list', '--count', 'HEAD') || 0), `${GITHUB}/commits/main`],
+    ['Latest tag', tag, `${GITHUB}/releases/tag/${tag}`],
+    ['Contributors', num(git('shortlog', '-sn', 'HEAD').split('\n').filter(Boolean).length), `${GITHUB}/graphs/contributors`],
+    ['Started', git('log', '--max-parents=0', '--format=%cs', 'HEAD').split('\n').pop() ?? '', `${GITHUB}/commits/main`],
+    ['Last commit', head[1] ?? '', `${GITHUB}/commit/${head[0]}`],
+    ['Remote', GITHUB.replace('https://', ''), GITHUB],
+  ].filter(([, value]) => value && value !== '0') as [string, string, string][];
 }
 
 // ---- Markdown ----
@@ -263,10 +351,10 @@ function build() {
   const shell = (url: string, o: Omit<Parameters<typeof layout>[0], 'f' | 'root'>) =>
     write(url, layout({ f, root: '../'.repeat(url.split('/').length - 1), canonical: SITE && SITE + url, ...o }));
 
-  shell('', { title: 'Kalipso: the multi-agent IDE that lives in your terminal', desc: TAGLINE, tab: 'home', mode: 'Home', bodyClass: 'home', body: home(f, ''), scripts: ['home.js'] });
-  shell('install/', { title: 'Install · Kalipso', desc: 'Install Kalipso and kalipso-cli on Linux, macOS and Windows.', tab: 'install', mode: 'Install', bodyClass: 'deck', body: install(f, '../') });
+  shell('', { title: 'Kalipso: the multi-agent IDE that lives in your terminal', desc: TAGLINE, tab: 'home', bodyClass: 'home', body: home(f, ''), scripts: ['home.js'] });
+  shell('install/', { title: 'Install · Kalipso', desc: 'Install Kalipso and kalipso-cli on Linux, macOS and Windows.', tab: 'install', bodyClass: 'deck', body: install(f, '../') });
   const deck = (url: string, mode: string, desc: string, body: string, scripts?: string[]) =>
-    shell(url, { title: `${mode} · Kalipso`, desc, tab: '', mode, bodyClass: 'deck', body, scripts });
+    shell(url, { title: `${mode} · Kalipso`, desc, tab: '', bodyClass: 'deck', body, scripts });
   deck('license/', 'License', 'Kalipso is open source under the MIT License, built on Ratatui, WezTerm and other open-source projects.', license(read('LICENSE')));
   deck('privacy/', 'Privacy', 'No telemetry, no analytics, no account: every request Kalipso and kalipso.sh make, and how to turn the optional ones off.', privacy('../'));
   deck('security/', 'Security', 'How to report a vulnerability in Kalipso privately, and what Kalipso does to keep a cloned repository from running code.', security('../'));
@@ -274,12 +362,12 @@ function build() {
   deck('changelog/', 'Changelog', 'Every Kalipso release, newest first, with what changed.', changelog());
   for (const p of all) {
     const root = '../'.repeat(p.url.split('/').length - 1);
-    shell(p.url, { title: `${p.title} · Kalipso ${p.group}`, desc: p.summary || TAGLINE, tab: p.group, mode: 'Editor', bodyClass: 'docs', body: ide(f, root, p, all) });
+    shell(p.url, { title: `${p.title} · Kalipso ${p.group}`, desc: p.summary || TAGLINE, tab: p.group, bodyClass: 'docs', body: ide(f, root, p, all) });
   }
   // A 404 that GitHub Pages serves from any depth, so it links absolutely.
   writeFileSync(
     join(OUT, '404.html'),
-    layout({ f, root: BASE, title: 'Not found · Kalipso', desc: TAGLINE, tab: 'home', mode: '404', bodyClass: 'deck', body: `<main id="main" class="lost"><h1 class="big">Lost at sea.</h1>${sea()}<p class="lede">bash: no such page. Search with <kbd>Ctrl</kbd><kbd>P</kbd>, or head back to dry land:</p><div class="ctas"><a class="btn primary" href="${BASE}">${icon('home')}Home</a><a class="btn" href="${BASE}docs/">${icon('book')}Docs</a><a class="btn" href="${BASE}tutorials/">${icon('terminal')}Tutorials</a><a class="btn" href="${BASE}install/">${icon('download')}Install</a></div></main>` }),
+    layout({ f, root: BASE, title: 'Not found · Kalipso', desc: TAGLINE, tab: 'home', bodyClass: 'deck', body: `<main id="main" class="lost"><h1 class="big">Lost at sea.</h1>${sea()}<p class="lede">bash: no such page. Search with <kbd>Ctrl</kbd><kbd>P</kbd>, or head back to dry land:</p><div class="ctas"><a class="btn primary" href="${BASE}">${icon('home')}Home</a><a class="btn" href="${BASE}docs/">${icon('book')}Docs</a><a class="btn" href="${BASE}tutorials/">${icon('terminal')}Tutorials</a><a class="btn" href="${BASE}install/">${icon('download')}Install</a></div></main>` }),
   );
 
   writeFileSync(join(OUT, 'search.json'), JSON.stringify(searchIndex(all)));
