@@ -171,8 +171,8 @@ In the shell that the **Project** popover's "Switch from a shell" opens, `cd` an
 
 ## The Kalipso window
 
-The desktop program adds keys of its own. The splits and tabs are also in F1, and the splits in the
-**Layout** popover.
+The desktop program adds keys of its own. The splits, tabs and full screen are also in F1, and the
+splits and full screen in the **Layout** popover.
 
 | Key | Action |
 |---|---|
@@ -184,7 +184,7 @@ The desktop program adds keys of its own. The splits and tabs are also in F1, an
 | AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |
 | Ctrl+Shift+1 … 9 | Project tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard |
 | Alt+5 … Alt+0 | Its themes |
-| Alt+Enter | Maximize the window, or restore it |
+| Alt+Enter | Full screen, and again back to the small window Kalipso opens as. Also in F1 and the **Layout** popover |
 
 More in [Kalipso desktop](desktop.md#keys-and-themes) and the
 [wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings).
