@@ -1054,7 +1054,7 @@ fn a_message_clears_by_itself_after_a_few_seconds() {
 fn tab_line_keeps_the_active_tab_visible_when_crowded() {
     let titles: Vec<String> = (0..10).map(|i| format!("tab-number-{i}")).collect();
     let area = Rect::new(5, 2, 40, 1);
-    let (line, hits) = tab_line(&titles, 9, area);
+    let (line, hits) = tab_line(&titles, &[], 9, area);
     let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
     assert!(text.contains("tab-number-9"));
     assert!(!text.contains("tab-number-0"));
@@ -1067,13 +1067,71 @@ fn tab_line_keeps_the_active_tab_visible_when_crowded() {
     );
     assert_eq!(hits.at(5, 3), None);
 
-    let (line, hits) = tab_line(&titles, 0, area);
+    let (line, hits) = tab_line(&titles, &[], 0, area);
     let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
     assert_eq!(
         text, " tab-number-0  tab-number-1 …",
         "the rest are cut off"
     );
     assert_eq!(hits.at(5 + 28, 2), Some(2));
+}
+
+#[test]
+fn tab_line_puts_a_mark_after_its_title() {
+    let titles = vec!["1 claude".to_owned(), "2 codex".to_owned()];
+    let marks = [
+        Span::styled("?", Style::new().fg(Color::Black).bg(Color::Yellow)),
+        Span::styled("✓", Style::new().fg(Color::Green)),
+    ];
+    let (line, hits) = tab_line(&titles, &marks, 1, Rect::new(0, 0, 40, 1));
+    let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+    assert_eq!(text, " 1 claude ?  2 codex ✓ ");
+    assert_eq!(hits.at(11, 0), Some(0), "a mark is part of its tab");
+    assert_eq!(hits.at(12, 0), Some(1));
+    let style = |icon: &str| line.spans.iter().find(|s| s.content == icon).unwrap().style;
+    assert_eq!(style("?").bg, Some(Color::Yellow));
+    assert_eq!(
+        style("✓").fg,
+        Some(Color::Black),
+        "the active tab's own colors"
+    );
+}
+
+#[test]
+fn the_window_hears_what_the_agents_are_doing() {
+    let mut app = test_app();
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    let id = match &app.claude.tabs[0] {
+        term::Tab::Run(term) => term.id(),
+        term::Tab::Menu { .. } => unreachable!(),
+    };
+    let report = |state: &str| Event::PtyOutput {
+        id,
+        bytes: format!("\x1b]7501;state={state}\x07").into_bytes(),
+    };
+    app.handle(report("blocked"));
+    assert!(
+        !app.to_terminal.contains("KALIPSO_AGENTS"),
+        "only to the Kalipso window"
+    );
+
+    app.in_window = true;
+    app.handle(Event::Tick);
+    assert!(
+        app.to_terminal
+            .contains(&theme::user_var("KALIPSO_AGENTS", "1 0 0 0"))
+    );
+    app.to_terminal.clear();
+    app.handle(Event::Tick);
+    assert!(
+        !app.to_terminal.contains("KALIPSO_AGENTS"),
+        "only when it changes"
+    );
+    app.handle(report("done"));
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_AGENTS", "0 0 1 0")
+    );
 }
 
 fn alt(code: KeyCode) -> Event {

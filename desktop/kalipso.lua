@@ -271,13 +271,45 @@ for _, key in ipairs(config.keys) do
     key.action = act.ActivatePaneDirection(side)
   end
 end
+-- What the project's agents are doing, from KALIPSO_AGENTS, which counts its Terminal tabs that
+-- wait on an answer, work, are done and failed: an icon for the rest, ✗, ● or ✓, then a chip
+-- counting those that wait, ?2 for two. Returns them as format items, and their width.
+local function agents(value)
+  local blocked, working, done, failed = (value or ''):match '^(%d+) (%d+) (%d+) (%d+)$'
+  if not blocked then
+    return {}, 0
+  end
+  local items, width = {}, 0
+  if tonumber(failed) > 0 then
+    items = { { Foreground = { AnsiColor = 'Red' } }, { Text = '✗ ' } }
+  elseif tonumber(working) > 0 then
+    items = { { Text = '● ' } }
+  elseif tonumber(done) > 0 then
+    items = { { Foreground = { AnsiColor = 'Lime' } }, { Text = '✓ ' } }
+  end
+  if #items > 0 then
+    width = 2
+  end
+  if tonumber(blocked) > 0 then
+    local chip = ' ?' .. blocked .. ' '
+    table.insert(items, { Background = { AnsiColor = 'Yellow' } })
+    table.insert(items, { Foreground = { AnsiColor = 'Black' } })
+    table.insert(items, { Attribute = { Intensity = 'Bold' } })
+    table.insert(items, { Text = chip })
+    width = width + #chip
+  end
+  return items, width
+end
+
 -- A tab with kalipso-cli in it is named after its project, which kalipso-cli makes its title,
--- even while a split beside it has the focus.
+-- even while a split beside it has the focus, and shows what its agents are doing.
 wezterm.on('format-tab-title', function(tab, _, _, _, _, max_width)
   for _, pane in ipairs(tab.panes) do
     if pane.user_vars.KALIPSO == '1' then
+      local marks, width = agents(pane.user_vars.KALIPSO_AGENTS)
       local title = string.format(' %d: %s ', tab.tab_index + 1, pane.title)
-      return wezterm.truncate_right(title, max_width)
+      table.insert(marks, 1, { Text = wezterm.truncate_right(title, math.max(max_width - width, 1)) })
+      return marks
     end
   end
 end)

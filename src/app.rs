@@ -559,6 +559,9 @@ pub struct App {
     /// Whether the Kalipso window was last told there are unsaved files, which its other tabs'
     /// "Quit Kalipso" warns of.
     unsaved_sent: Option<bool>,
+    /// What the Kalipso window was last told of the Terminal tabs: how many are blocked, working,
+    /// done and failed, for this project's tab. None of each until told otherwise.
+    agents_sent: [usize; 4],
     window_asks: u32,
     asked_ghost: Option<(u64, editor::Ghost)>,
 }
@@ -652,6 +655,7 @@ impl App {
             in_window: !cfg!(test) && std::env::var_os("KALIPSO_APP").is_some(),
             edge_sent: None,
             unsaved_sent: None,
+            agents_sent: [0; 4],
             window_asks: 0,
             asked_ghost: None,
         }
@@ -2807,7 +2811,7 @@ impl App {
     }
 
     fn draw_left(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
-        let (tabs, hits) = tab_line(&LEFT_TABS.map(str::to_owned), self.left, area);
+        let (tabs, hits) = tab_line(&LEFT_TABS.map(str::to_owned), &[], self.left, area);
         self.left_tabs = hits;
         let tab_row = Rect {
             height: area.height.min(1),
@@ -2973,6 +2977,7 @@ impl App {
                 // The quotes that don't fit take turns.
                 self.needs_draw |= !self.quotes.is_empty() && self.ticks.is_multiple_of(QUOTE_TURN);
                 self.expire_message();
+                self.needs_draw |= self.claude.tick(Instant::now());
                 // The popover counts the seconds Claude takes.
                 self.needs_draw |= self.ask.as_ref().is_some_and(|ask| ask.busy.is_some());
             }
@@ -3114,6 +3119,13 @@ impl App {
         if self.in_window && self.unsaved_sent != Some(unsaved) {
             self.unsaved_sent = Some(unsaved);
             self.to_terminal += &theme::user_var("KALIPSO_UNSAVED", if unsaved { "1" } else { "" });
+        }
+        let agents = self.claude.statuses();
+        if self.in_window && self.agents_sent != agents {
+            self.agents_sent = agents;
+            let [blocked, working, done, failed] = agents;
+            let value = format!("{blocked} {working} {done} {failed}");
+            self.to_terminal += &theme::user_var("KALIPSO_AGENTS", &value);
         }
     }
 
