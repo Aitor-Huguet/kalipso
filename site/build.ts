@@ -3,6 +3,7 @@
 //   node build.ts            build once
 //   node build.ts --serve    serve dist/ on http://localhost:8000, rebuilding on every page load
 
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
@@ -17,6 +18,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
 const DOCS = join(REPO, 'docs');
 const OUT = join(HERE, 'dist');
+/** The tutorials' videos, which record.ts makes. */
+const VIDEOS = join(HERE, 'videos');
 const read = (path: string) => readFileSync(join(REPO, path), 'utf8');
 
 /** Docs in the order the Files pane lists them; other docs/*.md follow alphabetically. */
@@ -74,8 +77,37 @@ function facts(): Facts {
     { label: 'Claude Code', program: 'claude', install: claudeInstall },
     ...agents,
   ].map((a, i) => ({ ...a, key: '123456789abcdefgh'[i] }));
+  // The footer, as kalipso-cli draws it: its buttons, and what their popovers list.
+  const commandsRs = read('src/commands.rs');
+  const list = commandsRs.slice(commandsRs.indexOf('pub const COMMANDS'), commandsRs.indexOf('\n];', commandsRs.indexOf('pub const COMMANDS')));
+  const commands = [
+    ...[...list.matchAll(/keys\(\s*"([^"]+)",\s*"([^"]*)",\s*(\w+(?:\([\w:]+\))?)/g)].map(([, name, keys, place]) => ({ name, keys, place })),
+    // The Kalipso window's own commands, such as a new project tab.
+    ...[...list.matchAll(/window\(\s*"([^"]+)",\s*"([^"]*)"/g)].map(([, name, keys]) => ({ name, keys, place: 'Here' })),
+  ];
+  const kinds = new Map([...list.matchAll(/popover\(\s*"([^"]+)",\s*Popover::(\w+)/g)].map(([, name, kind]) => [name, kind.toLowerCase()]));
+  const footer = [...(commandsRs.match(/pub const FOOTER[^=]*= \[([\s\S]*?)\];/)?.[1] ?? '').matchAll(/\("([^"]+)", "([^"]+)"\)/g)].map(
+    ([, label, name]) => ({ label, pop: kinds.get(name) ?? '', name }),
+  );
+  const app = read('src/app.rs');
+  const text = Object.fromEntries([...app.matchAll(/^const (\w+): &str = "([^"]*)";/gm)].map(([, k, v]) => [k, v]));
+  const layouts = [...app.matchAll(/\("(Layout: [^"]+)", ([\d.]+), ([\d.]+)\)/g)].map(([, name, files, term]) => ({ name, files: +files, term: +term }));
+  const strings = (name: string) => claude.match(new RegExp(`pub const ${name}: \\[&str; \\d+\\] = \\[([^\\]]+)\\]`))?.[1].match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
+  const [, model = '', effort = ''] = claude.match(/pub const DEFAULT: \(&str, &str\) = \("([^"]+)", "([^"]+)"\)/) ?? [];
+  const specs = read('src/skills.rs');
+  const skills = specs
+    .slice(specs.indexOf('pub static SPECS'), specs.indexOf('\n];', specs.indexOf('pub static SPECS')))
+    .split('spec(')
+    .slice(1)
+    .map((spec) => ({ label: spec.match(/"[^"]*",\s*"([^"]+)"/)?.[1] ?? '', call: spec.match(/"([^"]*\{\}[^"]*)"/)?.[1].trim() ?? '' }));
   const problems = [
     !version && 'no version in Cargo.toml',
+    footer.length < 5 && 'no FOOTER in src/commands.rs',
+    commands.length < 20 && `${commands.length} COMMANDS in src/commands.rs, expected 20 or more`,
+    !layouts.length && 'no LAYOUTS in src/app.rs',
+    ['AI_COMPLETE', 'SHOW_FILES', 'SHOW_TERMINAL', 'SHOW_HIDDEN', 'SHOW_QUOTES', 'AUTO_UPDATE', 'ZOOM', 'SHELL', 'NEW_PROJECT', 'CLONE', 'RUN_TASK', 'REVEAL_ROOT', 'COPY_ROOT'].filter((k) => !text[k]).map((k) => `no ${k} in src/app.rs`).join(', '),
+    (!model || !strings('MODELS').includes(model) || !strings('EFFORTS').includes(effort)) && 'unreadable MODELS, EFFORTS or DEFAULT in src/claude.rs',
+    (skills.length < 5 || skills.some((s) => !s.label)) && 'unreadable SPECS in src/skills.rs',
     themes.length !== 10 && `${themes.length} themes in src/theme.rs, expected 10`,
     palette.length !== 16 && 'no 16-color PALETTE in src/theme.rs',
     (accents.length < 2 || accents.some((a) => !a.color)) && 'unreadable ACCENTS in src/theme.rs',
@@ -83,7 +115,69 @@ function facts(): Facts {
     !claudeInstall && 'no Claude Code INSTALL in src/claude.rs',
   ].filter(Boolean);
   if (problems.length) throw new Error(`build.ts can't read the code it describes: ${problems.join('; ')}`);
-  return { version, themes, accents, palette, agents: all };
+  return {
+    version,
+    themes,
+    accents,
+    palette,
+    agents: all,
+    footer,
+    commands,
+    text,
+    layouts,
+    models: strings('MODELS'),
+    efforts: strings('EFFORTS'),
+    model,
+    effort,
+    skills,
+    stats: stats(),
+  };
+}
+
+/** The Stats popover's rows for this repository, as src/stats.rs counts them: label, value, link. */
+function stats(): [string, string, string][] {
+  const git = (...args: string[]) => {
+    try {
+      return execFileSync('git', args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      return '';
+    }
+  };
+  // What git tracks, leaving out dotfiles, lock files, binary files and big ones.
+  const files = git('ls-files', '-z').split('\0').filter((p) => p && !p.split('/').some((part) => part.startsWith('.')) && !/\.lock$|-lock\./.test(p));
+  const kinds = new Map<string, number>();
+  let [lines, todos] = [0, 0];
+  for (const path of files) {
+    let body: string;
+    try {
+      body = readFileSync(join(REPO, path), 'utf8');
+    } catch {
+      continue; // Deleted but not yet committed.
+    }
+    if (body.length > 2 * 1024 * 1024 || body.includes('\0')) continue;
+    const n = body.split('\n').length - (body.endsWith('\n') ? 1 : 0);
+    const kind = extname(path).slice(1) || path.split('/').pop()!;
+    kinds.set(kind, (kinds.get(kind) ?? 0) + n);
+    lines += n;
+    todos += body.match(/\b(TODO|FIXME)\b/g)?.length ?? 0;
+  }
+  const shares = [...kinds].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4);
+  // The newest tag, even on another branch, as releases often are.
+  const tag = git('for-each-ref', '--sort=-v:refname', '--sort=-creatordate', '--count=1', '--format=%(refname:short)', 'refs/tags');
+  const head = git('log', '-1', '--format=%H%x00%h %s (%cs)').split('\0');
+  const num = (n: number | string) => Number(n).toLocaleString('en-US');
+  return [
+    ['Files', num(files.length), GITHUB],
+    ['Lines', num(lines), GITHUB],
+    ['Languages', shares.map(([k, n]) => `${k} ${Math.floor((n * 100) / Math.max(lines, 1))}%`).join(' · '), GITHUB],
+    ['TODO/FIXME', num(todos), `${GITHUB}/search?q=TODO+OR+FIXME&type=code`],
+    ['Commits', num(git('rev-list', '--count', 'HEAD') || 0), `${GITHUB}/commits/main`],
+    ['Latest tag', tag, `${GITHUB}/releases/tag/${tag}`],
+    ['Contributors', num(git('shortlog', '-sn', 'HEAD').split('\n').filter(Boolean).length), `${GITHUB}/graphs/contributors`],
+    ['Started', git('log', '--max-parents=0', '--format=%cs', 'HEAD').split('\n').pop() ?? '', `${GITHUB}/commits/main`],
+    ['Last commit', head[1] ?? '', `${GITHUB}/commit/${head[0]}`],
+    ['Remote', GITHUB.replace('https://', ''), GITHUB],
+  ].filter(([, value]) => value && value !== '0') as [string, string, string][];
 }
 
 // ---- Markdown ----
@@ -196,16 +290,19 @@ function render(page: Page, source: string) {
 /** Sections of every page, for the search box and the docs shell's grep. */
 function searchIndex(pages: Page[]) {
   return pages.flatMap((p) =>
-    p.html.split(/(?=<h[1-3] id=")/).map((chunk) => {
-      const [, id = '', head = ''] = chunk.match(/^<h[1-3] id="([^"]+)">([\s\S]*?)<\/h[1-3]>/) ?? [];
-      return {
-        p: p.title,
-        h: decode(head).replace(/^#+ /, '') || p.title,
-        u: p.url + (id && head !== p.title ? `#${id}` : ''),
-        // Cells and items end with a space, so their words don't run together.
-        x: decode(chunk.replace(/^<h[1-3][\s\S]*?<\/h[1-3]>/, '').replace(/<\/(td|th|li|p|tr)>/g, ' ')).replace(/\s+/g, ' ').trim(),
-      };
-    }),
+    p.html
+      .replace(/<figure class="video">[\s\S]*?<\/figure>|<button class="at"[^>]*>[^<]*<\/button>/g, '')
+      .split(/(?=<h[1-3] id=")/)
+      .map((chunk) => {
+        const [, id = '', head = ''] = chunk.match(/^<h[1-3] id="([^"]+)">([\s\S]*?)<\/h[1-3]>/) ?? [];
+        return {
+          p: p.title,
+          h: decode(head).replace(/^#+ /, '') || p.title,
+          u: p.url + (id && head !== p.title ? `#${id}` : ''),
+          // Cells and items end with a space, so their words don't run together.
+          x: decode(chunk.replace(/^<h[1-3][\s\S]*?<\/h[1-3]>/, '').replace(/<\/(td|th|li|p|tr)>/g, ' ')).replace(/\s+/g, ' ').trim(),
+        };
+      }),
   );
 }
 
@@ -241,11 +338,76 @@ function pages(): Page[] {
   const all = [...docs, index, ...tutorials];
   for (const p of all) if (p.src) byMd.set(p.src, p);
   for (const p of all) if (p.src) render(p, p.html);
-  index.html = `<h1 id="tutorials">Tutorials</h1>
-<p>Short, hands-on walks through kalipso-cli. Each one is a list of real keys to press, so keep a project open beside it.</p>
-<ol class="cards">${tutorials.map((t, i) => `<li><a href="../${t.url}"><b>${String(i + 1).padStart(2, '0')}</b><span><strong>${icon(TUTORIAL_ICONS[t.url.split('/')[1]] ?? 'book')}${esc(t.title)}</strong>${esc(t.summary)}</span></a></li>`).join('')}</ol>`;
-  index.outline = [{ level: 1, id: 'tutorials', head: 'Tutorials' }];
+  for (const t of tutorials) addVideo(t);
+  [index.html, index.outline] = tutorialsIndex(tutorials);
   return all;
+}
+
+// ---- Videos ----
+
+/** What record.ts wrote next to each video: its length, and when each heading's part starts. */
+type Video = { duration: number; chapters: Record<string, number> };
+const videoOf = (name: string): Video | undefined => {
+  const file = join(VIDEOS, `${name}.json`);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+};
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const heading = (id: string, text: string) => `<h2 id="${id}"><a class="hash" href="#${id}" aria-hidden="true">##</a> ${text}</h2>\n`;
+
+/** The real Kalipso window at work, with a button for each chapter. */
+function player(name: string, root: string, v: Video, title: string, heads = new Map<string, string>()) {
+  const chapters = Object.entries(v.chapters)
+    .map(([id, t]) => `<li><button data-t="${t}"><time>${mmss(t)}</time>${esc(heads.get(id) ?? id)}</button></li>`)
+    .join('');
+  return `<figure class="video">
+<video src="${root}videos/${name}.mp4" poster="${root}videos/${name}.webp" width="1600" height="900" controls playsinline preload="none" aria-label="${esc(title)}, a ${mmss(v.duration)} video of the Kalipso window"></video>
+<figcaption><span>${icon('terminal')}${mmss(v.duration)} of the real Kalipso window, every key captioned under it</span><button data-cmd="wide" title="Zoom the editor pane">Alt+Z wider</button></figcaption>
+${chapters && `<ol class="chapters" aria-label="Chapters">${chapters}</ol>`}
+</figure>\n`;
+}
+
+/** A tutorial's video goes after its introduction, and each heading that is a chapter gets a ▶ to it. */
+function addVideo(page: Page) {
+  const name = page.url.split('/')[1];
+  const v = videoOf(name);
+  if (!v) return;
+  const heads = new Map(page.outline.map((h) => [h.id, h.head]));
+  for (const id of Object.keys(v.chapters)) if (!heads.has(id)) missing.push(`site/videos/${name}.json → #${id}`);
+  const at = page.html.indexOf('<h2 ');
+  page.html =
+    page.html.slice(0, at) +
+    player(name, '../../', v, page.title, heads) +
+    page.html.slice(at).replace(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g, (all, id: string, inner: string) => {
+      const t = v.chapters[id];
+      return t === undefined ? all : `<h2 id="${id}">${inner}<button class="at" data-t="${t}" aria-label="Play this part, from ${mmss(t)}">▶ ${mmss(t)}</button></h2>`;
+    });
+}
+
+/** The tutorials page: the tour, then a card for each tutorial with its video's first frame. */
+function tutorialsIndex(tutorials: Page[]): [string, Page['outline']] {
+  const tour = videoOf('tour');
+  const total = tutorials.reduce((sum, t) => sum + (videoOf(t.url.split('/')[1])?.duration ?? 0), 0);
+  const cards = tutorials.map((t, i) => {
+    const name = t.url.split('/')[1];
+    const v = videoOf(name);
+    // The first few shortcuts it teaches, from its steps: Alt+→ rather than Alt, +, →, and not plain keys like Enter.
+    const caps = [...t.html.matchAll(/<span class="caps">((?:(?!<\/span>)[\s\S])*)<\/span>/g)].flatMap((m) => m[1].split('<i>then</i>'));
+    const keys = [...new Set(caps.map((c) => decode(c.replace(/<i>\+<\/i>/g, '+'))).filter((c) => /\+|^F\d/.test(c)))].slice(0, 5);
+    const thumb = v
+      ? `<span class="thumb"><img src="../videos/${name}.webp" alt="" width="1600" height="900" loading="lazy"><span class="dur">▶ ${mmss(v.duration)}</span></span>`
+      : '';
+    return `<li><a href="../${t.url}">${thumb}<span class="txt"><b>${String(i + 1).padStart(2, '0')}</b><strong>${icon(TUTORIAL_ICONS[name] ?? 'book')}${esc(t.title)}</strong><span>${esc(t.summary)}</span>${keys.length ? `<span class="learn">${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span>` : ''}</span></a></li>`;
+  });
+  const html = `<h1 id="tutorials">Tutorials</h1>
+<p>Short, hands-on walks through Kalipso${total ? `, ${Math.round(total / 60)} minutes of video in all` : ''}. Each video is the real window, with every key it presses captioned under it, and each of its chapters is a section of the text: watch one, then do it in a project of your own.</p>
+${tour ? player('tour', '../', tour, 'Kalipso in a minute') : ''}${heading('start-here', 'Start here')}<ol class="tuts">${cards.join('')}</ol>
+${heading('how-the-videos-are-made', 'How the videos are made')}<p>Each video is recorded from the real Kalipso window, on a hidden screen, by <a href="${GITHUB}/blob/main/site/record.ts">site/record.ts</a>: it opens a small demo project and presses the keys in <a href="${GITHUB}/blob/main/site/scenes.ts">site/scenes.ts</a>. Claude Code is the real one too, but its replies are scripted, so each take stays short and the same. When Kalipso changes, the videos are recorded again.</p>`;
+  const outline = [
+    { level: 1, id: 'tutorials', head: 'Tutorials' },
+    { level: 2, id: 'start-here', head: 'Start here' },
+    { level: 2, id: 'how-the-videos-are-made', head: 'How the videos are made' },
+  ];
+  return [html, outline];
 }
 
 // ---- Build ----
@@ -263,10 +425,10 @@ function build() {
   const shell = (url: string, o: Omit<Parameters<typeof layout>[0], 'f' | 'root'>) =>
     write(url, layout({ f, root: '../'.repeat(url.split('/').length - 1), canonical: SITE && SITE + url, ...o }));
 
-  shell('', { title: 'Kalipso: the multi-agent IDE that lives in your terminal', desc: TAGLINE, tab: 'home', mode: 'Home', bodyClass: 'home', body: home(f, ''), scripts: ['home.js'] });
-  shell('install/', { title: 'Install · Kalipso', desc: 'Install Kalipso and kalipso-cli on Linux, macOS and Windows.', tab: 'install', mode: 'Install', bodyClass: 'deck', body: install(f, '../') });
+  shell('', { title: 'Kalipso: the multi-agent IDE that lives in your terminal', desc: TAGLINE, tab: 'home', bodyClass: 'home', body: home(f, ''), scripts: ['home.js'] });
+  shell('install/', { title: 'Install · Kalipso', desc: 'Install Kalipso and kalipso-cli on Linux, macOS and Windows.', tab: 'install', bodyClass: 'deck', body: install(f, '../') });
   const deck = (url: string, mode: string, desc: string, body: string, scripts?: string[]) =>
-    shell(url, { title: `${mode} · Kalipso`, desc, tab: '', mode, bodyClass: 'deck', body, scripts });
+    shell(url, { title: `${mode} · Kalipso`, desc, tab: '', bodyClass: 'deck', body, scripts });
   deck('license/', 'License', 'Kalipso is open source under the MIT License, built on Ratatui, WezTerm and other open-source projects.', license(read('LICENSE')));
   deck('privacy/', 'Privacy', 'No telemetry, no analytics, no account: every request Kalipso and kalipso.sh make, and how to turn the optional ones off.', privacy('../'));
   deck('security/', 'Security', 'How to report a vulnerability in Kalipso privately, and what Kalipso does to keep a cloned repository from running code.', security('../'));
@@ -274,17 +436,18 @@ function build() {
   deck('changelog/', 'Changelog', 'Every Kalipso release, newest first, with what changed.', changelog());
   for (const p of all) {
     const root = '../'.repeat(p.url.split('/').length - 1);
-    shell(p.url, { title: `${p.title} · Kalipso ${p.group}`, desc: p.summary || TAGLINE, tab: p.group, mode: 'Editor', bodyClass: 'docs', body: ide(f, root, p, all) });
+    shell(p.url, { title: `${p.title} · Kalipso ${p.group}`, desc: p.summary || TAGLINE, tab: p.group, bodyClass: 'docs', body: ide(f, root, p, all) });
   }
   // A 404 that GitHub Pages serves from any depth, so it links absolutely.
   writeFileSync(
     join(OUT, '404.html'),
-    layout({ f, root: BASE, title: 'Not found · Kalipso', desc: TAGLINE, tab: 'home', mode: '404', bodyClass: 'deck', body: `<main id="main" class="lost"><h1 class="big">Lost at sea.</h1>${sea()}<p class="lede">bash: no such page. Search with <kbd>Ctrl</kbd><kbd>P</kbd>, or head back to dry land:</p><div class="ctas"><a class="btn primary" href="${BASE}">${icon('home')}Home</a><a class="btn" href="${BASE}docs/">${icon('book')}Docs</a><a class="btn" href="${BASE}tutorials/">${icon('terminal')}Tutorials</a><a class="btn" href="${BASE}install/">${icon('download')}Install</a></div></main>` }),
+    layout({ f, root: BASE, title: 'Not found · Kalipso', desc: TAGLINE, tab: 'home', bodyClass: 'deck', body: `<main id="main" class="lost"><h1 class="big">Lost at sea.</h1>${sea()}<p class="lede">bash: no such page. Search with <kbd>Ctrl</kbd><kbd>P</kbd>, or head back to dry land:</p><div class="ctas"><a class="btn primary" href="${BASE}">${icon('home')}Home</a><a class="btn" href="${BASE}docs/">${icon('book')}Docs</a><a class="btn" href="${BASE}tutorials/">${icon('terminal')}Tutorials</a><a class="btn" href="${BASE}install/">${icon('download')}Install</a></div></main>` }),
   );
 
   writeFileSync(join(OUT, 'search.json'), JSON.stringify(searchIndex(all)));
   writeFileSync(join(OUT, 'agents.json'), JSON.stringify(f.agents));
   for (const f of ['logo.svg', 'ratatui.svg', 'wezterm.svg']) cpSync(join(DOCS, f), join(OUT, f));
+  if (existsSync(VIDEOS)) cpSync(VIDEOS, join(OUT, 'videos'), { recursive: true, filter: (f) => !f.endsWith('.json') });
   cpSync(join(DOCS, 'screenshot.png'), join(OUT, 'og.png'));
   for (const f of ['style.css', 'nexow.png']) cpSync(join(HERE, 'src', f), join(OUT, f));
   for (const name of ['main', 'home'])
@@ -313,7 +476,7 @@ function checkLinks(written: Map<string, string>) {
   if (broken.length) throw new Error(`broken links:\n  ${broken.join('\n  ')}`);
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain' };
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.xml': 'application/xml', '.txt': 'text/plain' };
 
 if (process.argv.includes('--serve')) {
   build();
@@ -337,7 +500,14 @@ if (process.argv.includes('--serve')) {
       res.writeHead(404, { 'content-type': 'text/html' }).end(readFileSync(join(OUT, '404.html')));
       return;
     }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+    const data = readFileSync(file);
+    const type = TYPES[extname(file)] ?? 'application/octet-stream';
+    // Byte ranges, which Safari needs to play a video, and every browser to seek in one.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (!range) return res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes' }).end(data);
+    const start = range[1] ? +range[1] : Math.max(0, data.length - +range[2]);
+    const end = range[1] && range[2] ? Math.min(+range[2], data.length - 1) : data.length - 1;
+    res.writeHead(206, { 'content-type': type, 'content-range': `bytes ${start}-${end}/${data.length}` }).end(data.subarray(start, end + 1));
   }).listen(8000, () => console.log('http://localhost:8000 (rebuilds on every page load)'));
 } else {
   console.log(`built ${build()} pages into ${OUT}`);

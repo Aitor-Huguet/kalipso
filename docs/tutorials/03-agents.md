@@ -49,7 +49,7 @@ Agents read skills, folders with a `SKILL.md`, from their own config and from th
 **Skills ▴** in the footer to see every agent's, with a ✓ on those that are on.
 
 ```keys
-↑, ↓  Move to a skill
+↑, ↓  Move to a skill, or click it
 Enter  Type its call into that agent's tab: /name in Claude Code, $name in Codex, @name in OpenCode…
 Tab  Turn it on or off in the agent's own settings, for its new sessions
 ```
@@ -68,7 +68,7 @@ Files pane keeps showing your checkout, and its History tab shows their branches
 ```keys
 Alt+←, Alt+→  Walk the tabs to the Files pane
 Alt+2  Show its Changes tab
-b  Compare two branches: the agent's, then yours
+b  Compare two branches: the agent's, then yours. Type to filter the list
 ```
 
 The comparison shows the commits only the agent's branch has, then the files it changed, as a pull

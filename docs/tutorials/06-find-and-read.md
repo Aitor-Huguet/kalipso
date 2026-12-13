@@ -18,9 +18,10 @@ the Terminal pane, where the tab's program gets it.
 ## Search the project
 
 ```keys
-Alt+F  Search project: type the text to find
+Alt+F  Search project: type the text to find, like "height("
 Enter  Search, and list every match as path:line: text
-Enter  Open the match you picked, at its line
+↓  Pick one. Typing filters the list
+Enter  Open the match you picked, at its line, selected
 ```
 
 With a single line selected, Alt+F starts with it typed, and otherwise with your last search. The
@@ -32,14 +33,16 @@ Ctrl+G goes to a line.
 ## Jump to definitions
 
 ```keys
+←  Put the cursor on the name, at the start of the selected match
 F12  Go to the definition of what's under the cursor
 Shift+F12  Come back
 F8  Go to the next problem
 ```
 
 The first F12 or F8 in a project asks before it starts the language server, because language servers
-run the project's code. A yes is saved for that project. Rust, Python, TypeScript and JavaScript, Go
-and C/C++ are covered: see [Language servers](../language-servers.md).
+run the project's code. Press it again once the server is up. A yes is saved for that project. Rust,
+Python, TypeScript and JavaScript, Go and C/C++ are covered: see
+[Language servers](../language-servers.md).
 
 ## Read Markdown and SVG
 

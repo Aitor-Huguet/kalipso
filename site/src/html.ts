@@ -11,6 +11,18 @@ export type Facts = {
   accents: { name: string; color: string }[];
   palette: string[];
   agents: Agent[];
+  /** kalipso-cli's footer buttons: a popover's id, or '' for a command by its name. */
+  footer: { label: string; pop: string; name: string }[];
+  commands: { name: string; keys: string; place: string }[];
+  /** src/app.rs's popover rows, like SHOW_FILES. */
+  text: Record<string, string>;
+  layouts: { name: string; files: number; term: number }[];
+  models: string[];
+  efforts: string[];
+  model: string;
+  effort: string;
+  skills: { label: string; call: string }[];
+  stats: [string, string, string][];
 };
 export type Page = {
   url: string; // relative to the site root, like "docs/cli/"
@@ -43,7 +55,6 @@ export function layout(o: {
   title: string;
   desc: string;
   tab: Tab | '';
-  mode: string;
   body: string;
   bodyClass: string;
   scripts?: string[];
@@ -104,16 +115,12 @@ ${scripts}
 ${o.body}
 ${o.bodyClass === 'docs' ? '' : siteFooter(f, root)}
 <footer class="foot">
-  <span class="mode">${o.mode}</span>
-  <button data-pop="keys" aria-haspopup="true">Keys <i>▴</i></button>
-  <button data-pop="theme" aria-haspopup="true">Theme <i>▴</i></button>
-  <button data-cmd="find">Search</button>
-  ${o.bodyClass === 'docs' ? '<button data-cmd="files" class="files-btn">Files</button><button data-cmd="term">Terminal</button>' : ''}
+  <span class="btns">${o.bodyClass === 'docs' ? '<button data-cmd="files" class="narrow">Files</button><button data-cmd="term" class="narrow">Terminal</button>' : ''}${f.footer.map(footerButton).join('')}</span>
   <span class="ticker" id="ticker" aria-live="off"></span>
-  <a class="branch" href="${GITHUB}/tree/main">⎇ main</a>
-  <a class="ver" id="ver" href="${root}changelog/" title="Changelog">v${f.version}</a>
+  <button class="branch" data-pop="git" aria-haspopup="true">⎇ main</button>
+  <button class="ver" data-pop="kalipso" aria-haspopup="true" title="Kalipso: version and updates"><span id="ver">v${f.version}</span> <i>▴</i></button>
 </footer>
-${popovers(f)}
+${popovers(f, root, o.bodyClass === 'docs')}
 <div class="palette" id="palette" hidden>
   <div class="pbox" role="dialog" aria-modal="true" aria-label="Search">
     <b class="ptitle" id="pal-title">Search</b>
@@ -164,43 +171,110 @@ function siteFooter(f: Facts, root: string) {
 </footer>`;
 }
 
-export const KEYS: [string, string][] = [
-  ['Alt+←/→', 'Previous / next tab, on across the panes'],
-  ['Alt+1…9', 'A tab of the focused pane'],
-  ['Alt+Z', 'Zoom the focused pane'],
-  ['Ctrl+B', 'Hide / show the Files pane'],
-  ['Ctrl+P or /', 'Search the docs'],
-  ['F1', 'Every command'],
-  ['Alt+PgUp/PgDn', 'Previous / next page'],
-  ['Esc', 'Close a popup'],
+/** The site's keys, as Keys lists them: what, keys, the command a pick runs, and whether only the docs' panes take it. */
+const KEYS: [string, string, string, boolean][] = [
+  ['Next tab, on into the next pane', 'Alt+→', 'next', true],
+  ['Previous tab, back into the previous pane', 'Alt+←', 'prev', true],
+  ['Go to a tab of the focused pane, by number', 'Alt+1…9', '', true],
+  ['Zoom the focused pane', 'Alt+Z', 'zoom', true],
+  ['Hide or show the Files pane', 'Ctrl+B', 'files', true],
+  ['Search the docs', 'Ctrl+P or /', 'find', false],
+  ['Show every command', 'F1', 'palette', false],
+  ['Previous or next page', 'Alt+PgUp/PgDn', '', true],
+  ['Close a popup', 'Esc', '', false],
 ];
 
-function popovers(f: Facts) {
-  const theme = f.themes
-    .map(
-      (t) =>
-        `<button class="row" data-theme="${esc(t.name)}" data-bg="${t.bg}" data-fg="${t.fg}" data-cursor="${t.accent}">` +
-        `<span class="sw" style="background:${t.bg};color:${t.fg};border-color:${t.cursor}">a</span>${esc(t.name)}<i>✓</i></button>`,
-    )
-    .join('');
-  const accents = [{ name: 'Cursor', color: '' }, ...f.accents]
-    .map(
-      (a) =>
-        `<button class="row" data-accent="${a.name}" data-color="${a.color}">` +
-        `<span class="dot" style="background:${a.color || 'var(--cursor, var(--accent))'}"></span>${a.name === 'Cursor' ? "Theme's cursor" : a.name}<i>✓</i></button>`,
-    )
-    .join('');
-  const keys = KEYS.map(([k, d]) => `<div class="row"><span class="k">${caps(k)}</span>${d}</div>`).join('');
-  return `<div class="pop" id="pop-theme" role="menu" hidden><b class="ptitle">Theme</b><div class="scroll">${theme}<b class="sub">Accent</b>${accents}</div></div>
-<div class="pop" id="pop-keys" role="menu" hidden><b class="ptitle">Keys</b><div class="scroll">${keys}<p class="note">The same keys as kalipso-cli.</p></div></div>`;
+/** What the site does for kalipso-cli's footer buttons that run a command rather than open a popover. */
+const FOOTER_CMDS: Record<string, string> = { 'Find a file by name': 'pages', "Search the project's text": 'find' };
+
+function footerButton(b: Facts['footer'][number]) {
+  if (b.pop) return `<button data-pop="${b.pop}" aria-haspopup="true">${esc(b.label)} <i>▴</i></button>`;
+  const cmd = FOOTER_CMDS[b.name];
+  if (!cmd) throw new Error(`The footer's "${b.label}" (${b.name}) has nothing to do on the site: add it to FOOTER_CMDS.`);
+  return `<button data-cmd="${cmd}">${esc(b.label)}</button>`;
 }
 
-/** "Ctrl+P or /" as keycaps. */
-export const caps = (combo: string) =>
-  combo
-    .split(' or ')
-    .map((c) => c.split(/(?<=.)\+(?=.)/).map((k) => `<kbd>${esc(k)}</kbd>`).join('+'))
-    .join(' <i>or</i> ');
+/**
+ * kalipso-cli's footer popovers, with its rows: a ✓ on the current setting (or kalipso-cli's
+ * default where the site has none), and what a pick does here: run the site's own command where
+ * it has one, or else open the docs that explain the row.
+ */
+function popovers(f: Facts, root: string, docs: boolean) {
+  /** A row: a command, or with `on` a setting, which a screen reader hears as checked or not, and with `radio` one of a set. */
+  const row = (name: string, keys: string, attrs: string, on?: boolean, radio = false) =>
+    `<button class="row${on ? ' on' : ''}" role="${on === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}"${on === undefined ? '' : ` aria-checked="${on}"`}${attrs}><i aria-hidden="true">✓</i><span>${esc(name)}</span>${keys ? `<em>${esc(keys)}</em>` : ''}</button>`;
+  const go = (href: string) => ` data-go="${href.startsWith('http') ? href : root + href}"`;
+  const pop = (id: string, title: string, rows: string[]) =>
+    `<div class="pop" id="pop-${id}" role="menu" aria-label="${esc(title)}" hidden><b class="ptitle" aria-hidden="true">${esc(title)}</b><div class="scroll">${rows.join('')}</div><b class="pfilter" hidden></b></div>`;
+  const keysOf = (name: string) => f.commands.find((c) => c.name === name)?.keys ?? '';
+  /** A row for one of kalipso-cli's commands, which must still exist. */
+  const command = (name: string, attrs: string) => {
+    const c = f.commands.find((c) => c.name === name);
+    if (!c) throw new Error(`src/commands.rs has no "${name}": update its popover row in site/src/html.ts.`);
+    return row(name, c.keys, attrs);
+  };
+  const t = f.text;
+  /** Runs `cmd` on the docs' panes, or else opens the docs on it. */
+  const here = (cmd: string, check = '') => (docs ? ` data-cmd="${cmd}"${check && ` data-check="${check}"`}` : go('docs/cli/#layout'));
+  const pops: Record<string, string> = {
+    keys: pop(
+      'keys',
+      docs ? 'Keys in the docs' : 'Keys',
+      KEYS.filter(([, , , onlyDocs]) => docs || !onlyDocs).map(([name, keys, cmd]) => row(name, keys, cmd ? ` data-cmd="${cmd}"` : '')),
+    ),
+    project: pop('project', 'Project: kalipso', [
+      row(t.SHELL, '', go('docs/cli/#the-footer')),
+      ...['Open another folder: the welcome', 'New project tab: the welcome', 'New window: the welcome'].map((name) => command(name, go('docs/cli/#the-footer'))),
+      ...[t.NEW_PROJECT, t.CLONE, t.RUN_TASK, t.REVEAL_ROOT, t.COPY_ROOT].map((name) => row(name, '', go('docs/cli/#the-footer'))),
+      command('New terminal tab', go('docs/agents/#opening-a-session')),
+    ]),
+    claude: pop('claude', 'Claude: model and effort are for new tabs', [
+      ...f.commands.filter((c) => c.place === 'Pane(Focus::Claude)').map((c) => row(c.name, c.keys, go('docs/agents/#opening-a-session'))),
+      ...f.models.map((m) => row(`Model: ${m}`, '', go('docs/agents/#models'), m === f.model, true)),
+      ...f.efforts.map((e) => row(`Effort: ${e}`, '', go('docs/agents/#models'), e === f.effort, true)),
+      row(t.AI_COMPLETE, '', go('docs/editor/#suggestions-as-you-type'), false),
+    ]),
+    skills: pop(
+      'skills',
+      'Skills: what each agent types to call one',
+      f.skills.map((s) => row(s.label, s.call ? s.call.replace('{}', 'name') : 'no call', go('docs/agents/#skills'))),
+    ),
+    git: pop(
+      'git',
+      '⎇ main',
+      f.commands.filter((c) => /^Left\((?!0\))/.test(c.place)).map((c) => row(c.name, c.keys, go('docs/git/'))),
+    ),
+    layout: pop('layout', 'Layout', [
+      row('Next tab, on into the next pane', keysOf('Next tab, on into the next pane'), here('next')),
+      row('Previous tab, back into the previous pane', keysOf('Previous tab, back into the previous pane'), here('prev')),
+      row(t.ZOOM, keysOf(t.ZOOM), here('zoom', 'zoom'), false),
+      row(t.SHOW_FILES, 'Ctrl+B', here('files', 'files'), true),
+      row(t.SHOW_TERMINAL, '', here('term', 'term'), true),
+      ...f.layouts.map((l, i) => row(l.name, '', docs ? ` data-layout="${i}" data-files="${l.files}" data-term="${l.term}" data-check="layout"` : go('docs/cli/#layout'), i === 0, true)),
+      row(t.SHOW_HIDDEN, '', go('docs/files/#what-the-tree-shows'), true),
+      row(t.SHOW_QUOTES, '', go('privacy/'), true),
+    ]),
+    theme: pop('theme', 'Theme and accent color', [
+      ...f.themes.map((th) => row(`Theme: ${th.name}`, '', ` data-theme="${esc(th.name)}" data-bg="${th.bg}" data-fg="${th.fg}" data-cursor="${th.accent}"`, false, true)),
+      ...[{ name: 'Cursor', color: '' }, ...f.accents].map((a) =>
+        row(`Accent: ${a.name === 'Cursor' ? 'the theme’s cursor' : a.name}`, '', ` data-accent="${a.name}" data-color="${a.color}"`, false, true),
+      ),
+    ]),
+    stats: pop(
+      'stats',
+      'Stats: kalipso',
+      f.stats.map(([label, value, href]) => row(label.padEnd(13) + value, '', go(href))),
+    ),
+    kalipso: pop('kalipso', `Kalipso v${f.version}`, [
+      row(t.AUTO_UPDATE, '', go('docs/installation/#updates'), true),
+      row('Changelog', '', go('changelog/')),
+      row('Release notes on GitHub', '', go(`${GITHUB}/releases/latest`)),
+    ]),
+  };
+  const missing = f.footer.filter((b) => b.pop && !pops[b.pop]);
+  if (missing.length) throw new Error(`kalipso-cli's footer has ${missing.map((b) => b.label).join(', ')}, which the site's doesn't: add its popover to popovers() in site/src/html.ts.`);
+  return Object.values(pops).join('\n');
+}
 
 /** Docs and tutorials: the three panes of kalipso-cli. */
 export function ide(f: Facts, root: string, page: Page, pages: Page[]) {

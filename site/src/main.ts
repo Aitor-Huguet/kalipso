@@ -77,6 +77,7 @@ function paint(n: Names, keep: boolean) {
   }
   for (const r of $$('[data-theme]')) r.classList.toggle('on', r.dataset.theme === names.theme);
   for (const r of accentRows) r.classList.toggle('on', r.dataset.accent === names.accent);
+  for (const r of [...themeRows, ...accentRows]) r.setAttribute('aria-checked', String(r.classList.contains('on')));
   document.dispatchEvent(new CustomEvent('kalipso:theme'));
 }
 paint(names, false);
@@ -98,28 +99,86 @@ document.addEventListener('focusin', (e) => {
   if (el) paint(pick(el), false);
 });
 
-// ---- Footer popovers ----
+// ---- Footer popovers, as kalipso-cli's: a list above its button, a ✓ on what's set. Arrows or
+// the mouse move the selection, typing filters, Enter or a click picks a row, and Esc or a click
+// outside closes. A setting stays open so you can try another. ----
 
 let openPop: HTMLElement | null = null;
+let opener: HTMLElement | null = null;
+let filter = '';
+const shownRows = () =>
+  openPop ? $$<HTMLButtonElement>('.row', openPop).filter((r) => !r.hidden).sort((a, b) => Number(a.style.order) - Number(b.style.order)) : [];
+/**
+ * How well `q` matches `s`, or null if its letters aren't in it in order: kalipso-cli's
+ * fuzzy_score, which favours runs of letters, word starts and short rows.
+ */
+function score(s: string, q: string): number | null {
+  if (!q) return 0;
+  [s, q] = [s.toLowerCase(), q.toLowerCase()];
+  let [at, total, prev, run] = [0, 0, '', false];
+  for (const c of s) {
+    const matched = q[at] === c;
+    if (matched) at++, (total += 1 + (run ? 4 : 0) + (/[\p{L}\p{N}]/u.test(prev) ? 0 : 6));
+    [run, prev] = [matched, c];
+  }
+  if (at < q.length) return null;
+  total += s.slice(s.lastIndexOf('/') + 1).includes(q) ? 40 : s.includes(q) ? 20 : 0;
+  return total * 16 - [...s].length;
+}
+/** Whether a setting the docs' panes have is on, for its row's ✓. */
+let isSet = (_check: string, _row: HTMLElement) => false;
+function check() {
+  for (const r of $$('[data-check]')) {
+    const on = isSet(r.dataset.check!, r);
+    r.classList.toggle('on', on);
+    r.setAttribute('aria-checked', String(on));
+  }
+}
 function togglePop(button: HTMLElement) {
   const pop = $(`#pop-${button.dataset.pop}`)!;
   const same = openPop === pop;
-  closePop();
+  closePop(same);
   if (same) return;
+  check();
   pop.hidden = false;
   const r = button.getBoundingClientRect();
   pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8))}px`;
   button.setAttribute('aria-expanded', 'true');
-  openPop = pop;
-  $('.row.on', pop)?.scrollIntoView({ block: 'nearest' });
+  [openPop, opener] = [pop, button];
+  setFilter('');
+  // Starts on the current setting, as kalipso-cli's Theme popover does.
+  (shownRows().find((row) => row.classList.contains('on') && row.dataset.theme) ?? shownRows()[0])?.focus();
 }
-function closePop() {
+function closePop(refocus = true) {
   if (!openPop) return;
   openPop.hidden = true;
   openPop = null;
   for (const b of $$('[data-pop]')) b.setAttribute('aria-expanded', 'false');
+  if (refocus) opener?.focus({ preventScroll: true });
   paint(names, false);
 }
+function setFilter(q: string) {
+  if (!openPop) return;
+  filter = q;
+  const shown = $('.pfilter', openPop)!;
+  shown.hidden = !q;
+  shown.textContent = `filter: ${q}`;
+  // Best first, as kalipso-cli ranks them; ties keep their order.
+  const ranked = $$('.row', openPop).map((r, i) => ({ r, i, n: score($('span', r)!.textContent!, q) }));
+  for (const { r, n } of ranked) r.hidden = n === null;
+  ranked
+    .filter(({ n }) => n !== null)
+    .sort((a, b) => b.n! - a.n! || a.i - b.i)
+    .forEach(({ r }, place) => (r.style.order = String(place)));
+  const rows = shownRows();
+  openPop.classList.toggle('none', !rows.length);
+  rows[0]?.focus();
+}
+// The selection follows the mouse.
+document.addEventListener('pointerover', (e) => {
+  const row = (e.target as Element).closest<HTMLButtonElement>('.pop .row');
+  if (row && document.activeElement !== row) row.focus({ preventScroll: true });
+});
 
 // ---- Search (Ctrl+P) and commands (F1) ----
 
@@ -130,7 +189,8 @@ const palInput = $<HTMLInputElement>('#pal-input')!;
 const palList = $('#pal-list')!;
 let items: Item[] = [];
 let sel = 0;
-let mode: 'find' | 'commands' = 'find';
+let mode: 'find' | 'pages' | 'commands' = 'find';
+const MODES = { find: ['Search', 'Search the docs and tutorials'], pages: ['Find', 'Find a page by name'], commands: ['Commands', 'Type a command'] };
 let before: HTMLElement | null = null;
 let entries: Promise<Entry[]> | undefined;
 const searchIndex = () => (entries ??= fetch(`${ROOT}search.json`).then((r) => r.json() as Promise<Entry[]>).catch(() => []));
@@ -176,10 +236,11 @@ function commands(): Item[] {
       pages.push(cmd(`Go to ${title}`, () => go(url)));
   return [
     cmd('Search the docs', () => openPalette('find'), 'Ctrl+P'),
+    cmd('Find a page by name', () => openPalette('pages')),
     ...actions,
     ...pages,
     ...themeRows.map((r) => cmd(`Theme: ${r.dataset.theme}`, () => paint({ ...names, theme: r.dataset.theme! }, true))),
-    ...accentRows.map((r) => cmd(`Accent: ${r.textContent!.replace('✓', '')}`, () => paint({ ...names, accent: r.dataset.accent! }, true))),
+    ...accentRows.map((r) => cmd($('span', r)!.textContent!, () => paint({ ...names, accent: r.dataset.accent! }, true))),
     ...[['changelog/', 'Changelog'], ['docs/faq/', 'FAQ'], ['compare/', 'Compare'], ['license/', 'License'], ['privacy/', 'Privacy'], ['security/', 'Security']].map(([url, title]) =>
       cmd(`Go to ${title}`, () => go(url)),
     ),
@@ -194,8 +255,7 @@ async function openPalette(m: typeof mode) {
   before = document.activeElement as HTMLElement | null;
   pal.hidden = false;
   palInput.value = '';
-  $('#pal-title')!.textContent = m === 'find' ? 'Search' : 'Commands';
-  palInput.placeholder = m === 'find' ? 'Search the docs and tutorials' : 'Type a command';
+  [$('#pal-title')!.textContent, palInput.placeholder] = MODES[m];
   palInput.focus();
   await fill();
 }
@@ -205,7 +265,12 @@ function closePalette() {
 }
 async function fill() {
   const q = palInput.value.trim();
-  items = mode === 'find' ? await find(q) : commands().filter((i) => fuzzy(q, i.label));
+  items =
+    mode === 'find'
+      ? await find(q)
+      : mode === 'pages'
+        ? (await find('')).filter((i) => fuzzy(q, `${i.e.p} ${i.e.u}`))
+        : commands().filter((i) => fuzzy(q, i.label));
   sel = 0;
   draw();
 }
@@ -385,11 +450,11 @@ let pickTab = (_i: number) => {};
 let showTerm = (_show?: boolean) => {};
 let toggleFiles = () => {};
 let zoom = () => {};
+let setLayout = (_row: HTMLElement) => {};
 let focused = 2;
 
 if (ide) {
   const panes = $$('.pane', ide);
-  const PANES = ['', 'Files', 'Editor', 'Terminal'];
   const narrow = matchMedia('(max-width: 820px)');
   const medium = matchMedia('(max-width: 1180px)');
   const visible = (p: HTMLElement) => p.offsetParent !== null || getComputedStyle(p).position === 'fixed';
@@ -403,7 +468,6 @@ if (ide) {
   const setFocus = (n: number) => {
     focused = n;
     for (const p of panes) p.classList.toggle('on', p.dataset.pane === String(n));
-    $('.foot .mode')!.textContent = PANES[n];
   };
   ide.addEventListener('focusin', (e) => {
     const p = (e.target as Element).closest<HTMLElement>('.pane');
@@ -505,7 +569,7 @@ if (ide) {
   pickTab = (i) => showTab(focused, i);
 
   // Drag a border to resize; double-click it to reset. Kept between visits, as kalipso-cli does.
-  const widths = store.get<{ w1?: number; w3?: number }>('panes', {});
+  const widths = store.get<{ w1?: number; w3?: number; layout?: string }>('panes', {});
   const setWidth = (k: 'w1' | 'w3', px: number) => {
     widths[k] = Math.round(Math.min(Math.max(px, 170), innerWidth * 0.45));
     ide.style.setProperty(`--${k}`, `${widths[k]}px`);
@@ -513,6 +577,7 @@ if (ide) {
   const resetWidths = () => {
     delete widths.w1;
     delete widths.w3;
+    delete widths.layout;
     ide.style.removeProperty('--w1');
     ide.style.removeProperty('--w3');
     store.set('panes', widths);
@@ -524,11 +589,34 @@ if (ide) {
       g.setPointerCapture(e.pointerId);
       const box = ide.getBoundingClientRect();
       const move = (ev: PointerEvent) => (g.dataset.resize === '1' ? setWidth('w1', ev.clientX - box.left - 14) : setWidth('w3', box.right - ev.clientX - 14));
+      delete widths.layout;
       g.addEventListener('pointermove', move);
       g.addEventListener('pointerup', () => (g.removeEventListener('pointermove', move), store.set('panes', widths)), { once: true });
     });
     g.addEventListener('dblclick', resetWidths);
   }
+
+  // The Layout popover's arrangements, from kalipso-cli's: the Files and Terminal panes' shares of
+  // the width, 0 for hidden. Each also shows the Terminal pane and ends a zoom.
+  setLayout = (row) => {
+    const [files, term] = [Number(row.dataset.files), Number(row.dataset.term)];
+    if (ide.dataset.zoom) zoom();
+    if (files > 0 !== visible(panes[0])) toggleFiles();
+    if (!visible(panes[2])) showTerm(true);
+    if (row.dataset.layout === '0') resetWidths();
+    else {
+      const width = ide.clientWidth;
+      if (files > 0) setWidth('w1', files * width);
+      setWidth('w3', term * width);
+      widths.layout = row.dataset.layout;
+      store.set('panes', widths);
+    }
+  };
+  isSet = (what, row) =>
+    what === 'files' ? (narrow.matches ? ide.classList.contains('show-files') : !ide.classList.contains('no-files'))
+    : what === 'term' ? (medium.matches ? ide.classList.contains('show-term') : !ide.classList.contains('no-term'))
+    : what === 'zoom' ? Boolean(ide.dataset.zoom)
+    : !ide.dataset.zoom && (widths.layout ?? (widths.w1 || widths.w3 ? '' : '0')) === row.dataset.layout;
 
   // The outline follows the reading.
   const links = new Map($$<HTMLAnchorElement>('.outline a').map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
@@ -632,7 +720,7 @@ if (out && sh) {
         print(list.map((a) => `<b>${a.key}</b>  ${esc(a.label.padEnd(16))}<small>${esc(a.program)}</small>`).join('\n'));
       },
     ],
-    keys: ['the keys this site shares with kalipso-cli', () => print($$('#pop-keys .row').map((r) => `<b>${esc(($('.k', r)?.textContent ?? '').padEnd(16))}</b><small>${esc(r.lastChild?.textContent ?? '')}</small>`).join('\n'))],
+    keys: ['the keys this site shares with kalipso-cli', () => print($$('#pop-keys .row').map((r) => `<b>${esc(($('em', r)?.textContent ?? '').padEnd(16))}</b><small>${esc($('span', r)?.textContent ?? '')}</small>`).join('\n'))],
     clear: ['clear the screen (Ctrl+L)', () => out.replaceChildren()],
     exit: ['close this pane', () => showTerm(false)],
   };
@@ -679,21 +767,58 @@ if (out && sh) {
   $('.shell')!.addEventListener('click', (e) => !(e.target as Element).closest('a') && !getSelection()?.toString() && sh.focus());
 }
 
+// ---- Tutorial videos: a chapter plays from where it starts, and the one playing is marked ----
+
+const video = $<HTMLVideoElement>('.video video');
+if (video) {
+  const chapters = $$('.chapters [data-t]');
+  document.addEventListener('click', (e) => {
+    const at = (e.target as Element).closest<HTMLElement>('[data-t]');
+    if (!at) return;
+    video.currentTime = Number(at.dataset.t);
+    void video.play();
+    video.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  video.addEventListener('timeupdate', () => {
+    const now = chapters.filter((c) => Number(c.dataset.t) <= video.currentTime + 0.3).at(-1);
+    for (const c of chapters) c.classList.toggle('on', c === now);
+  });
+}
+
 // ---- Clicks and keys ----
 
+/** What a footer button or a popover row runs. */
+const CMDS: Record<string, () => void> = {
+  find: () => openPalette('find'),
+  pages: () => openPalette('pages'),
+  palette: () => openPalette('commands'),
+  term: () => showTerm(),
+  files: () => toggleFiles(),
+  zoom: () => zoom(),
+  wide: () => (focusPane(2), zoom()),
+  next: () => walkTabs(1),
+  prev: () => walkTabs(-1),
+};
+
 document.addEventListener('click', (e) => {
-  const el = (e.target as Element).closest<HTMLElement>('[data-theme],[data-accent],[data-cmd],[data-pop],[data-os]');
-  if (openPop && !(e.target as Element).closest('.pop,[data-pop]')) closePop();
+  const el = (e.target as Element).closest<HTMLElement>('[data-theme],[data-accent],[data-cmd],[data-pop],[data-os],[data-go],[data-layout]');
+  if (openPop && !(e.target as Element).closest('.pop,[data-pop]')) closePop(false);
   if (!el) return;
   if (el.dataset.pop) togglePop(el);
   else if (el.dataset.theme || el.dataset.accent) paint(pick(el), true);
   else if (el.dataset.os && el instanceof HTMLButtonElement) {
     pickOs(el.dataset.os);
     store.set('os', el.dataset.os);
-  } else if (el.dataset.cmd === 'find') openPalette('find');
-  else if (el.dataset.cmd === 'palette') openPalette('commands');
-  else if (el.dataset.cmd === 'term') showTerm();
-  else if (el.dataset.cmd === 'files') toggleFiles();
+  } else if (el.dataset.check) {
+    // A setting: the popover stays open on it, with its ✓ moved.
+    el.dataset.layout ? setLayout(el) : CMDS[el.dataset.cmd!]?.();
+    check();
+    el.focus();
+  } else {
+    closePop(false);
+    if (el.dataset.go) location.href = el.dataset.go;
+    else CMDS[el.dataset.cmd!]?.();
+  }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -705,11 +830,17 @@ document.addEventListener('keydown', (e) => {
     else ide?.classList.remove('show-files', 'show-term');
     return;
   }
-  if (openPop && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-    e.preventDefault();
-    const rows = $$<HTMLButtonElement>('button.row', openPop);
+  if (openPop) {
+    const rows = shownRows();
     const i = rows.indexOf(document.activeElement as HTMLButtonElement);
-    rows[(i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
+    if (step) rows[i < 0 ? 0 : Math.abs(step) > 1 ? Math.max(0, Math.min(rows.length - 1, i + step)) : (i + step + rows.length) % rows.length]?.focus();
+    else if (e.key === 'Home' || e.key === 'End') rows.at(e.key === 'Home' ? 0 : -1)?.focus();
+    else if (e.key === 'Backspace') setFilter(filter.slice(0, -1));
+    // A space picks the row, as on any button, until there's a filter to add it to.
+    else if (e.key.length === 1 && (e.key !== ' ' || filter) && !e.ctrlKey && !e.metaKey && !e.altKey) setFilter(filter + e.key);
+    else return;
+    e.preventDefault();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyP') {

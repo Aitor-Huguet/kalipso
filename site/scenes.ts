@@ -1,0 +1,791 @@
+// What the tutorial videos show: the demo project every video opens, and one scene per video, with
+// the keys it presses and the replies Claude's stub gives. record.ts plays them.
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { Kalipso } from './record.ts';
+
+type Block = { text: string } | { tool: string; input: object };
+/**
+ * Claude's answer to a message matching `ask`: the first turn, then one per tool result. `json` answers
+ * kalipso-cli's `claude -p --json-schema`. `tools` matches only sessions (true) or only `claude -p`
+ * without tools (false).
+ */
+export type Reply = { ask: RegExp; turns: Block[][]; json?: object; think?: number; tools?: boolean };
+export type Scene = {
+  /** The tutorial's URL name, and the video's file name. */
+  name: string;
+  /** Changes the demo project before the window opens. */
+  setup?: (root: string) => void;
+  replies?: Reply[];
+  /** Settings for kalipso-cli's config.json, over the defaults record.ts writes. */
+  config?: object;
+  /** Opens the welcome instead of the project. */
+  welcome?: boolean;
+  /** What the screen shows once the window is ready to film. */
+  ready?: string | RegExp;
+  /** Whether the pointer shows. */
+  mouse?: boolean;
+  run: (k: Kalipso) => Promise<void>;
+};
+
+// ---- The demo project: tides, a small Rust program with some history ----
+
+const MAIN = `//! tides: the day's tide table for a port, with a wave for each hour.
+
+mod tide;
+mod wave;
+
+use std::env;
+
+fn main() {
+    let port = env::args().nth(1).unwrap_or_else(|| "Lisbon".to_string());
+    println!("Tides for {port}\\n");
+    for (hour, height) in tide::table(&port, 24).iter().enumerate() {
+        println!("{hour:02}:00  {height:>4.1} m  {}", wave::bar(*height, tide::MAX));
+    }
+    println!("\\n{}", wave::wave(41));
+}
+`;
+
+const TIDE = `//! Tide heights from a simple harmonic model.
+
+use std::f64::consts::PI;
+
+/// Hours from one high tide to the next.
+const PERIOD: f64 = 12.42;
+/// The highest the sea gets, in meters.
+pub const MAX: f64 = 3.6;
+
+/// The sea's height in meters, \`hours\` after midnight.
+pub fn height(hours: f64) -> f64 {
+    let mean = 2.0;
+    let range = 3.2;
+    mean + range / 2.0 * (2.0 * PI * hours / PERIOD).cos()
+}
+
+/// The height at each hour of the day at \`port\`.
+pub fn table(port: &str, hours: usize) -> Vec<f64> {
+    let offset = port.len() as f64 * 0.37;
+    (0..hours).map(|h| height(h as f64 + offset)).collect()
+}
+`;
+
+const WAVE = `//! Waves drawn with text, for the tide table.
+
+/// A bar as long as \`height\` is tall, on a scale where \`max\` fills 30 columns.
+pub fn bar(height: f64, max: f64) -> String {
+    let width = (height / max * 30.0).round() as usize;
+    "≈".repeat(width)
+}
+
+/// A line of waves, \`width\` columns wide.
+pub fn wave(width: usize) -> String {
+    let mut line = String::new();
+    let mut i = 0;
+    while i != width {
+        line.push_str("~^");
+        i += 2;
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bars_grow_with_the_tide() {
+        assert!(bar(3.0, 4.0).len() > bar(1.0, 4.0).len());
+    }
+}
+`;
+
+const MOON = `//! The moon's phase, which sets how high the tides get.
+
+/// Days from one new moon to the next.
+const MONTH: f64 = 29.53;
+
+/// How far into its cycle the moon is, from 0 (new) to 1, \`days\` after a new moon.
+pub fn phase(days: f64) -> f64 {
+    (days / MONTH).fract()
+}
+
+/// The phase's name, as a calendar prints it.
+pub fn name(phase: f64) -> &'static str {
+    match (phase * 8.0).round() as u8 % 8 {
+        0 => "new moon",
+        1..=3 => "waxing",
+        4 => "full moon",
+        _ => "waning",
+    }
+}
+`;
+
+const README = `# tides
+
+The day's tide table for any port, with a wave for each hour, right in your terminal.
+
+\`\`\`sh
+cargo run -- Lisbon
+\`\`\`
+
+## Ports
+
+| Port   | High tide | Range |
+|--------|-----------|-------|
+| Lisbon | 06:12     | 3.2 m |
+| Porto  | 06:41     | 3.0 m |
+| Cádiz  | 05:50     | 2.9 m |
+
+## Roadmap
+
+- [x] A harmonic tide model
+- [x] Wave bars beside each hour
+- [ ] Moon phases
+- [ ] Spring and neap tides
+
+> [!TIP]
+> Any port's name works: the table shifts with it.
+
+![The harbor at high tide](assets/harbor.png)
+
+## License
+
+MIT
+`;
+
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="26" fill="#10133a"/>
+  <circle cx="80" cy="40" r="17" fill="#f9ed69"/>
+  <path d="M8 72q13-13 26 0t26 0t26 0t26 0v40H8z" fill="#05d9e8"/>
+  <path d="M8 88q13-13 26 0t26 0t26 0t26 0v24H8z" fill="#08f7be" opacity=".85"/>
+</svg>
+`;
+
+const HARBOR = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1147"/><stop offset=".65" stop-color="#f70a8d"/><stop offset="1" stop-color="#ffb000"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05d9e8"/><stop offset="1" stop-color="#0b1a3a"/></linearGradient>
+  </defs>
+  <rect width="960" height="340" fill="url(#sky)"/>
+  <circle cx="640" cy="330" r="96" fill="#f9ed69"/>
+  <rect y="330" width="960" height="210" fill="url(#sea)"/>
+  <g fill="none" stroke="#e0f7ff" stroke-width="5" stroke-linecap="round" opacity=".55">
+    <path d="M40 380q30-18 60 0t60 0t60 0t60 0"/><path d="M520 400q30-18 60 0t60 0t60 0t60 0"/>
+    <path d="M200 450q30-18 60 0t60 0t60 0t60 0t60 0"/><path d="M640 490q30-18 60 0t60 0t60 0"/>
+  </g>
+  <path d="M168 330l14-150h36l14 150z" fill="#e0e5ec"/>
+  <path d="M176 245h48v22h-48zM180 290h40v14h-40z" fill="#ff2e63"/>
+  <rect x="178" y="156" width="44" height="26" fill="#f9ed69"/>
+  <path d="M170 156l30-28l30 28z" fill="#ff2e63"/>
+</svg>
+`;
+
+const git = (root: string, args: string[], env: object = {}) =>
+  execFileSync('git', args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+const write = (root: string, files: Record<string, string>) => {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+};
+const edit = (root: string, path: string, from: string, to: string) => {
+  const text = readFileSync(join(root, path), 'utf8');
+  if (!text.includes(from)) throw new Error(`${path} has no ${from}`);
+  writeFileSync(join(root, path), text.replace(from, to));
+};
+
+const PEOPLE = { marina: ['Marina Costa', 'marina@tides.dev'], leo: ['Leo Pratt', 'leo@tides.dev'] } as const;
+
+/** Creates ~/tides: a git repository with a few weeks of history, two branches, tags and an origin. */
+export function project(root: string, home: string) {
+  mkdirSync(root, { recursive: true });
+  git(root, ['init', '-q']);
+  const commit = (who: keyof typeof PEOPLE, date: string, message: string, files: Record<string, string> = {}) => {
+    write(root, files);
+    git(root, ['add', '-A']);
+    const [name, email] = PEOPLE[who];
+    const when = `2026-${date} +0000`;
+    git(root, ['commit', '-q', '--allow-empty', '-m', message], {
+      GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when,
+    });
+  };
+  const lines = (text: string, drop: RegExp) => text.split('\n').filter((l) => !drop.test(l)).join('\n');
+  commit('marina', '11-02T10:14', 'chore: start tides', {
+    'Cargo.toml': '[package]\nname = "tides"\nversion = "0.2.0"\nedition = "2021"\ndescription = "The day\'s tide table for a port, in your terminal"\nlicense = "MIT"\n',
+    '.gitignore': '/target\n',
+    'Cargo.lock': '# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = "tides"\nversion = "0.2.0"\n',
+    'src/main.rs': 'fn main() {\n    println!("Tides for Lisbon");\n}\n',
+  });
+  commit('marina', '11-03T09:40', 'feat(tide): model the tide as a cosine', {
+    'src/tide.rs': TIDE.replace(/\n\/\/\/ The height at each[\s\S]*/, '\n').replace('pub fn table', 'fn table'),
+    'src/main.rs': lines(MAIN, /wave/),
+  });
+  commit('leo', '11-05T16:22', 'feat(wave): draw a bar beside each hour', {
+    'src/wave.rs': WAVE.replace(/\n\/\/\/ A line of waves[\s\S]*?\n}\n/, ''),
+    'src/main.rs': lines(MAIN, /wave::wave/),
+    'src/tide.rs': TIDE.replace('    let offset = port.len() as f64 * 0.37;\n', '').replace('h as f64 + offset', 'h as f64'),
+  });
+  commit('marina', '11-06T11:05', 'docs: write the README', { 'README.md': README.replace(/\n## Ports[\s\S]*?(?=\n## Roadmap)/, '').replace(/\n> \[!TIP\][\s\S]*?\n\n/, '\n').replace(/\n!\[[\s\S]*?\n\n/, '\n') });
+  git(root, ['tag', 'v0.1.0']);
+  git(root, ['switch', '-q', '-c', 'feat/ports']);
+  commit('leo', '11-07T14:31', "feat(tide): shift the table by the port's name", { 'src/tide.rs': TIDE });
+  commit('leo', '11-08T10:02', 'docs(readme): list the ports and their high tides', {
+    'README.md': README.replace(/\n!\[[\s\S]*?\n\n/, '\n'),
+  });
+  git(root, ['switch', '-q', 'main']);
+  commit('marina', '11-09T18:47', 'feat(wave): end the table with a line of waves', { 'src/wave.rs': WAVE, 'src/main.rs': MAIN });
+  git(root, ['merge', '-q', '--no-ff', 'feat/ports', '-m', 'Merge pull request #2 from tides/feat/ports'], {
+    GIT_AUTHOR_DATE: '2026-11-10T09:30 +0000', GIT_COMMITTER_DATE: '2026-11-10T09:30 +0000',
+  });
+  write(root, { 'assets/logo.svg': LOGO, 'assets/harbor.svg': HARBOR });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(root, 'assets/harbor.svg'), join(root, 'assets/harbor.png')]);
+  commit('marina', '11-12T12:20', 'docs(readme): add the harbor picture and a logo', { 'README.md': README });
+  git(root, ['tag', 'v0.2.0']);
+  // An agent's branch, for the compare in "A team of agents".
+  git(root, ['switch', '-q', '-c', 'agent/moon']);
+  commit('leo', '12-11T15:12', "feat(moon): work out the moon's phase", { 'src/moon.rs': MOON, 'src/main.rs': MAIN.replace('mod tide;', 'mod moon;\nmod tide;') });
+  commit('leo', '12-11T15:40', "feat: print the moon's phase over the table", {
+    'src/main.rs': MAIN.replace('mod tide;', 'mod moon;\nmod tide;').replace('    println!("Tides for {port}\\n");', '    println!("Tides for {port}, {}\\n", moon::name(moon::phase(12.0)));'),
+  });
+  git(root, ['switch', '-q', 'main']);
+  const origin = join(home, '.remote/tides.git');
+  execFileSync('git', ['init', '-q', '--bare', origin]);
+  git(root, ['remote', 'add', 'origin', origin]);
+  git(root, ['push', '-q', '-u', 'origin', 'main', 'feat/ports', '--tags']);
+}
+
+// ---- Claude's replies ----
+
+const say = (text: string): Block => ({ text });
+const tool = (name: string, input: object): Block => ({ tool: name, input });
+
+const FIX_LOOP: Reply = {
+  ask: /loop never end/,
+  tools: true,
+  turns: [
+    [say("I'll read the loop first."), tool('Read', { file_path: '@/src/wave.rs' })],
+    [
+      say(
+        '`i` goes up by 2, so it only ever lands on even numbers. With an odd `width`, like the 41 that `main` asks for, `i` jumps from 40 to 42 and never equals 41, so `i != width` stays true forever.\n\nStopping once `i` reaches `width` fixes it:',
+      ),
+      tool('Edit', { file_path: '@/src/wave.rs', old_string: '    while i != width {', new_string: '    while i < width {' }),
+    ],
+    [say('Fixed: `wave` now stops at `width` whatever its parity, so `cargo run` prints the table and ends.')],
+  ],
+};
+
+const COMMITS: Reply = {
+  ask: /You write git commits/,
+  turns: [],
+  think: 1.5,
+  json: {
+    commits: [
+      { message: 'fix(wave): stop the line of waves on odd widths\n\nThe loop stepped by two and waited for i to equal width, so an odd\nwidth never ended it.', files: ['src/wave.rs'] },
+      { message: 'feat(cli): take the number of hours as a second argument', files: ['src/main.rs'] },
+      { message: 'docs: show the hours argument and start a changelog', files: ['README.md', 'CHANGELOG.md'] },
+    ],
+  },
+};
+
+/** The uncommitted work "Commits that write themselves" starts from, on a branch of its own. */
+/** A branch with four changes to commit: the wave fix (unless Claude is to make it), hours, and docs. */
+function hoursBranch(root: string, fixed = true) {
+  git(root, ['switch', '-q', '-c', 'feat/hours']);
+  if (fixed) edit(root, 'src/wave.rs', 'while i != width', 'while i < width');
+  edit(root, 'src/main.rs', '    for (hour, height) in tide::table(&port, 24)', '    let hours = env::args().nth(2).and_then(|h| h.parse().ok()).unwrap_or(24);\n    for (hour, height) in tide::table(&port, hours)');
+  edit(root, 'README.md', 'cargo run -- Lisbon\n', "cargo run -- Lisbon       # today's 24 hours\ncargo run -- Porto 12     # the next 12\n");
+  write(root, { 'CHANGELOG.md': '# Changelog\n\n## Unreleased\n\n- Take the number of hours as a second argument.\n- End the line of waves on odd widths.\n' });
+}
+
+// ---- Steps more than one scene takes ----
+
+async function openFile(k: Kalipso, name: string, what = 'Find a file by fuzzy name') {
+  await k.press('Ctrl+P', what, 'ctrl+p', 0.8);
+  k.say(`"${name}"`, 'Type a few letters of its name');
+  await k.type(name, 90);
+  await k.wait(1.1);
+  await k.press('Enter', 'Open it', 'Return', 1.4);
+}
+
+/** Selects `count` lines from line `from` of the open file. */
+async function select(k: Kalipso, from: number, count: number, what: string) {
+  k.say('Ctrl+G', `Go to line ${from}`);
+  await k.wait(0.4);
+  k.key('ctrl+g');
+  await k.wait(0.5);
+  await k.type(`${from}\n`);
+  await k.wait(0.6);
+  k.say('Shift+↓', what);
+  await k.wait(0.3);
+  for (let i = 0; i < count; i++) k.key('shift+Down'), await k.wait(0.22);
+  await k.wait(0.8);
+}
+
+async function askAboutTheLoop(k: Kalipso) {
+  await select(k, 13, 4, 'Select the loop');
+  await k.press('Alt+K', "Mention the file and the selected lines in Claude's prompt", 'alt+k', 1.4);
+  k.say('"why does this loop never end?"', 'Ask your question');
+  await k.type('why does this loop never end?');
+  await k.wait(0.6);
+  await k.press('Enter', 'Send it', 'Return', 1);
+}
+
+async function acceptTheFix(k: Kalipso) {
+  await k.until('(proposed)', 40);
+  k.say('(proposed)', "Claude's change opens in the editor, as a diff against the file");
+  k.poster();
+  await k.wait(4);
+  await k.press('Alt+←', 'Go to the proposed tab', 'alt+Left', 1.4);
+  await k.press('Ctrl+S', 'Accept it, and Claude writes the file', 'ctrl+s', 1);
+  await k.until(/Fixed: /, 30);
+}
+
+// ---- The scenes ----
+
+export const SCENES: Scene[] = [
+  {
+    name: 'first-session',
+    welcome: true,
+    ready: 'Open a folder',
+    replies: [FIX_LOOP],
+    async run(k) {
+      k.chapter('open-a-project');
+      k.say('kalipso', 'The welcome lists the git repositories in your home folder');
+      await k.wait(2.5);
+      await k.press('Enter', 'Open ~/tides', 'Return', 1);
+      await k.until('for shortcuts');
+      k.say('1 Files · 2 Editor · 3 Terminal', 'Claude Code starts in the Terminal pane');
+      await k.wait(3.5);
+      k.chapter('move-between-tabs-and-panes');
+      await k.press('Alt+→', 'The next tab: Changes', 'alt+Right');
+      await k.press('Alt+→', 'The next tab: History, every branch as a graph', 'alt+Right', 2.2);
+      await k.press('Alt+Z', 'Zoom the focused pane to the whole screen', 'alt+z', 2.6);
+      await k.press('Alt+Z', 'And back', 'alt+z');
+      await k.press('Alt+1', "The focused pane's first tab", 'alt+1');
+      k.chapter('open-a-file');
+      await openFile(k, 'wave');
+      k.chapter('ask-claude-about-it');
+      await askAboutTheLoop(k);
+      k.chapter('accept-or-reject-a-change');
+      await acceptTheFix(k);
+      k.say('', 'The gutter marks the changed line, against git’s HEAD');
+      await k.wait(4);
+      k.chapter('leave-and-come-back');
+      await k.press('Alt+O', 'Back to the welcome, to open another folder', 'alt+o', 1.2);
+      await k.press('y', 'Yes: the Terminal pane closes', 'y', 2.2);
+      await k.press('Enter', 'Reopen it: your files come back at their cursors', 'Return', 1);
+      await k.until('for shortcuts');
+      await k.wait(3);
+    },
+  },
+  {
+    name: 'git-flow',
+    mouse: true,
+    setup: hoursBranch,
+    replies: [
+      {
+        ask: /Review (all )?the uncommitted/,
+        tools: true,
+        turns: [
+          [
+            say(
+              "Nothing blocks this change. Three findings, most severe first:\n\n1. **src/main.rs:11**: an hours argument that isn't a number falls back to 24 without a word. Print a usage line instead, so `tides Porto twelve` doesn't look like it worked.\n2. **src/wave.rs:13**: with an odd `width` the line is one column too wide, because each step pushes two characters. `line.truncate(width)` after the loop keeps it exact.\n3. **src/wave.rs**: no test covers `wave`. One for an odd width would have caught the endless loop.",
+            ),
+          ],
+        ],
+      },
+      COMMITS,
+      {
+        ask: /You write a GitHub pull request/,
+        turns: [],
+        think: 1.5,
+        json: {
+          title: 'feat(cli): choose how many hours the table shows',
+          body: "## Summary\n\nThe table can now cover fewer or more than 24 hours, and the line of waves under it ends on odd widths.\n\n## Changes\n\n- Take the number of hours as a second argument, 24 by default.\n- Stop `wave` once it reaches its width.\n- Show the argument in the README and start a changelog.\n\n## Testing\n\n`cargo test`, and `cargo run -- Porto 12` prints twelve rows and ends.",
+        },
+      },
+    ],
+    async run(k) {
+      k.chapter('see-what-changed');
+      k.say('', 'Four files changed on feat/hours');
+      await k.wait(2);
+      await k.press('Alt+2', 'Show the Files pane’s Changes tab', 'alt+2', 2);
+      await k.press('↓', 'Move through the changed files', 'Down', 0.9);
+      await k.press('Enter', "Show a file's diff against HEAD", 'Return', 2.6);
+      k.say('Changes', 'Click the tab to come back');
+      await k.click('Changes');
+      await k.wait(0.8);
+      await k.press('↓', 'The next file', 'Down', 0.6);
+      await k.press('Enter', 'And its diff', 'Return', 2.6);
+      await k.click('Changes');
+      await k.wait(0.8);
+      k.chapter('choose-what-goes-in');
+      await k.press('Space', 'Choose a file', 'space', 1.2);
+      await k.press('Space', 'Or unchoose it', 'space', 1.2);
+      await k.press('a', 'Choose all files, or none', 'a', 1.8);
+      k.chapter('ask-for-a-review-first');
+      await k.press('r', 'A Claude Code tab reviews the chosen changes', 'r', 1);
+      await k.until(/Nothing blocks/, 40);
+      k.say('', 'It looks for bugs, edge cases and security problems, and only reports');
+      await k.wait(5);
+      k.say('Changes', 'Back to the Changes tab');
+      await k.click('Changes');
+      await k.wait(1.2);
+      k.chapter('let-claude-write-the-commits');
+      await k.press('c', 'Send the chosen diff to Claude', 'c', 0.5);
+      await k.until(/these 3 commits/, 40);
+      k.say('', 'Conventional Commits, one per fix, feature and docs change');
+      k.poster();
+      await k.wait(5);
+      await k.press('y', 'Make them, with your own git, identity and hooks', 'y', 2.5);
+      k.chapter('open-a-pull-request');
+      await k.click('Files');
+      await k.wait(0.4);
+      k.key('alt+2');
+      await k.wait(0.8);
+      await k.press('P', 'Pick the branch to merge into', 'P', 1.4);
+      await k.press('Enter', 'main', 'Return', 0.5);
+      await k.until(/open this pull request/, 40);
+      k.say('', 'Claude writes the title and a Summary, Changes and Testing');
+      await k.wait(5);
+      await k.press('n', 'Not yet: y pushes the branch and opens it with gh', 'n', 1.5);
+      k.chapter('look-back');
+      await k.click('Files');
+      await k.wait(0.4);
+      k.key('alt+2');
+      await k.wait(0.6);
+      await k.press('Shift+→', 'Switch to the History tab', 'shift+Right', 1.6);
+      await k.press('Alt+Z', 'Zoom it: every branch, remote branch and tag', 'alt+z', 3.2);
+      await k.press('Alt+Z', 'And back', 'alt+z', 1);
+      await k.press('Enter', 'Show a commit and its diff', 'Return', 2.6);
+      await k.press('↓', 'The commit before', 'Down', 0.6);
+      await k.press('Enter', 'And its diff', 'Return', 2.6);
+    },
+  },
+  {
+    name: 'agents',
+    mouse: true,
+    setup(root) {
+      const home = dirname(root);
+      write(home, {
+        '.claude/skills/tide-check/SKILL.md': '---\nname: tide-check\ndescription: Check a port\'s tide table against the harbor\'s published times\n---\n\nRun `cargo run -- <port>` and compare its high tides with the Ports table in README.md.\n',
+      });
+      write(root, {
+        '.claude/skills/release-notes/SKILL.md': '---\nname: release-notes\ndescription: Write the release notes for the next tag from the commits since the last one\n---\n\nRead `git log $(git describe --tags --abbrev=0)..HEAD` and write CHANGELOG.md\'s next section.\n',
+      });
+      git(root, ['add', '-A']);
+      git(root, ['commit', '-qm', 'chore: add a release-notes skill'], { GIT_AUTHOR_DATE: '2026-12-01T10:00 +0000', GIT_COMMITTER_DATE: '2026-12-01T10:00 +0000' });
+      git(root, ['push', '-q', 'origin', 'main']);
+    },
+    replies: [
+      {
+        ask: /tide-check/,
+        tools: true,
+        turns: [[say("Today's table for Lisbon matches the harbor's: high tides at 06:12 and 18:37, within two minutes of the published times.")]],
+      },
+    ],
+    async run(k) {
+      k.chapter('open-a-tab-for-another-agent');
+      await k.press('Alt+←', 'Walk the tabs to the Terminal pane', 'alt+Left', 1.2);
+      await k.press('Alt+T', 'Open a new tab, which asks what to run', 'alt+t', 2.6);
+      k.poster();
+      await k.press('3', 'Codex. If it isn’t installed, its tab offers the official installer', '3', 3.6);
+      await k.press('Alt+W', 'Close the focused tab', 'alt+w', 1.2);
+      await k.press('Alt+T, 1', 'A plain terminal, for tests next to the agents', ['alt+t', '1'], 1.4);
+      k.say('"cargo test"', 'Run anything');
+      await k.type('cargo test\n', 70);
+      await k.until(/test result/, 60);
+      await k.wait(2);
+      k.chapter('switch-between-them');
+      await k.press('Shift+←', 'The previous tab', 'shift+Left', 1.8);
+      await k.press('Shift+→', 'The next tab', 'shift+Right', 1.6);
+      k.chapter('give-each-session-its-own-model');
+      k.say('Claude ▴', 'Pick the model and effort new Claude tabs start with');
+      await k.click('Claude ▴');
+      await k.wait(1.6);
+      await k.click('Model: claude-haiku-5-5');
+      await k.wait(1);
+      await k.click('Effort: low');
+      await k.wait(1.2);
+      k.key('Escape');
+      await k.press('Alt+T, 2', 'A Claude Code tab on Haiku 5.5 at low effort', ['alt+t', '2'], 1);
+      await k.until('for shortcuts');
+      k.say('', 'The other tabs keep their own models');
+      await k.wait(2.5);
+      k.chapter('use-their-skills');
+      k.say('Skills ▴', "Every agent's skills, with a ✓ on those that are on");
+      await k.click('Skills ▴');
+      await k.wait(2.4);
+      k.say('/tide-check', "Type its call into that agent's tab");
+      await k.click('/tide-check');
+      await k.wait(1.6);
+      if (k.screen().some((l) => l.includes('Skills:'))) k.key('Escape'), await k.wait(0.5);
+      await k.press('Enter', 'Run it', 'Return', 1);
+      await k.until(/matches the harbor/, 30);
+      await k.wait(3);
+      k.chapter('give-each-agent-its-own-branch');
+      await k.press('Alt+→', 'Back to the Files pane', 'alt+Right', 0.6);
+      await k.press('Alt+3', 'History shows each agent’s branch as it commits: agent/moon', 'alt+3', 3.5);
+      k.chapter('bring-their-work-in');
+      await k.press('Alt+2', 'The Changes tab', 'alt+2', 1);
+      await k.press('b', "Compare two branches: the agent's", 'b', 1.4);
+      k.say('"agent/moon"', 'Pick the agent’s branch');
+      await k.type('moon', 90);
+      await k.wait(0.8);
+      k.key('Return');
+      await k.wait(1.4);
+      await k.press('Enter', 'Then yours: main', 'Return', 3.2);
+      await k.press('p', 'Cherry-pick the selected commit onto your branch', 'p', 1.6);
+      await k.press('y', 'It asks first', 'y', 3);
+    },
+  },
+  {
+    name: 'make-it-yours',
+    mouse: true,
+    async run(k) {
+      k.chapter('pick-a-theme');
+      k.say('Theme ▴', 'Ten themes, each a preview as you move');
+      await k.click('Theme ▴');
+      await k.wait(1.6);
+      for (let i = 0; i < 6; i++) k.key('Down'), await k.wait(1.1);
+      k.poster();
+      await k.press('Enter', 'Keep Netrunner', 'Return', 1.6);
+      k.say('Theme ▴', 'Click it again to close the list');
+      await k.click('Theme ▴');
+      await k.wait(1.2);
+      k.chapter('shape-the-panes');
+      await k.press('Ctrl+B', 'Hide the Files pane', 'ctrl+b', 1.6);
+      await k.press('Ctrl+B', 'And show it', 'ctrl+b', 1.4);
+      await k.press('Alt+Z', 'Zoom the focused pane', 'alt+z', 1.8);
+      await k.press('Alt+Z', 'And back', 'alt+z', 1.2);
+      k.say('Layout ▴', 'Layouts, hidden panes, dotfiles and market quotes');
+      await k.click('Layout ▴');
+      await k.wait(2.2);
+      await k.click('Layout: wide terminal');
+      await k.wait(2.2);
+      await k.click('Show market quotes in the footer');
+      await k.wait(3);
+      await k.click('Layout: default');
+      await k.wait(1.6);
+      k.key('Escape');
+      await k.wait(0.6);
+      k.chapter('turn-on-a-language-server');
+      await openFile(k, 'main');
+      await k.press('Ctrl+F', 'Find text in the file', 'ctrl+f', 0.6);
+      await k.type('table(');
+      await k.wait(0.5);
+      k.key('Return');
+      await k.wait(0.4);
+      k.key('Escape', 'Left');
+      await k.press('F12', 'Go to definition. The first time, it asks to start the server', 'F12', 1.6);
+      await k.press('y', 'Yes, for this project', 'y', 2);
+      k.say('F12', 'Again, once rust-analyzer is up');
+      await k.retry('F12', () => k.screen().some((l) => l.includes('pub fn table')));
+      k.say('', 'rust-analyzer found tide::table');
+      await k.wait(2.4);
+      await k.press('Shift+F12', 'Come back', 'shift+F12', 2);
+      k.chapter('choose-claudes-model-and-effort');
+      k.say('Claude ▴', 'The model and effort new Claude tabs start with');
+      await k.click('Claude ▴');
+      await k.wait(3.4);
+      k.key('Escape');
+      k.chapter('updates');
+      k.say('v0.23.0 ▴', 'Updates ask first. This turns the hourly check off');
+      await k.click('▴', -1);
+      await k.wait(3);
+      k.key('Escape');
+      await k.wait(0.8);
+    },
+  },
+  {
+    name: 'ask-in-the-editor',
+    mouse: true,
+    replies: [
+      {
+        ask: /Q: where does 12\.42/,
+        tools: true,
+        turns: [
+          [
+            say(
+              "Picking up from the popover: 12.42 hours is the semidiurnal tide's period. To model spring and neap tides, add a second cosine with the sun's 12.00-hour period: where the two line up, around new and full moon, the range grows.\n\nWant me to add it to `height`?",
+            ),
+          ],
+        ],
+      },
+      {
+        ask: /Question: where does 12\.42/,
+        tools: false,
+        think: 1.2,
+        turns: [
+          [
+            say(
+              "It's the semidiurnal tidal period: 12 hours 25 minutes between high tides. The moon comes back over the same place every 24 h 50 min, and most coasts get two high tides in that time, one under the moon and one on the far side of the Earth.",
+            ),
+          ],
+        ],
+      },
+      {
+        ask: /Request: take the range/,
+        tools: false,
+        json: {
+          code: "/// The sea's height in meters, `hours` after midnight, for a tide `range` meters high.\npub fn height(hours: f64, range: f64) -> f64 {\n    let mean = 2.0;\n    mean + range / 2.0 * (2.0 * PI * hours / PERIOD).cos()\n}",
+        },
+        turns: [],
+      },
+      {
+        ask: /Request: Fix:/,
+        tools: false,
+        json: { code: '    (0..hours).map(|h| height(h as f64 + offset, 3.2)).collect()' },
+        turns: [],
+      },
+      { ask: /You complete code/, tools: false, json: { insert: '0.4;' }, turns: [] },
+    ],
+    async run(k) {
+      k.chapter('ask-about-a-selection');
+      await openFile(k, 'tide', 'Find a file and open it');
+      await select(k, 10, 6, 'Select height');
+      await k.press('Ctrl+K', 'Open the popover by the cursor, in Ask mode', 'ctrl+k', 1);
+      k.say('"where does 12.42 come from?"', 'Ask, then press Enter');
+      await k.type('where does 12.42 come from?');
+      await k.wait(0.6);
+      k.key('Return');
+      await k.until(/far side/, 40);
+      k.poster();
+      await k.wait(4.5);
+      k.chapter('have-claude-edit-it');
+      await k.press('Tab', 'Switch from Ask to Edit', 'Tab', 1);
+      k.say('"take the range as a parameter"', 'Describe the change, then press Enter');
+      await k.type('take the range as a parameter');
+      await k.wait(0.6);
+      k.key('Return');
+      await k.until(/range: f64\) -> f64/, 40);
+      k.say('', 'The change lands as one step: one Ctrl+Z takes it back');
+      await k.wait(3.5);
+      k.chapter('fix-a-problem');
+      await k.press('Ctrl+S', 'Save it. The language server checks saved files', 'ctrl+s', 1.2);
+      await k.press('F8', 'Go to the next problem. The first time, it asks to start the server', 'F8', 1.4);
+      await k.press('y', 'Yes, for this project', 'y', 2);
+      k.say('F8', 'The next problem: table() calls height() with one argument');
+      // Line 19 once height lost its `let range`, under the tab bar.
+      await k.retry('F8', () => k.cursor().row === 20);
+      await k.wait(2.4);
+      await k.press('Ctrl+K', 'Opens in Edit mode, with "Fix: " and the problem typed', 'ctrl+k', 2.4);
+      await k.press('Enter', 'Have Claude fix that line', 'Return', 0.5);
+      await k.until(/offset, 3\.2\)/, 40);
+      await k.wait(1.5);
+      await k.press('Ctrl+S', 'Save the fix', 'ctrl+s', 1.5);
+      k.chapter('carry-on-in-a-session');
+      await select(k, 10, 6, 'Select height again');
+      await k.press('Ctrl+K', 'Ask about it', 'ctrl+k', 0.6);
+      await k.type('where does 12.42 come from?');
+      k.key('Return');
+      await k.until(/far side/, 40);
+      await k.wait(1.5);
+      await k.press('Alt+K', 'Carry the thread on in a new Claude Code tab', 'alt+k', 1);
+      await k.until(/Want me to add it/, 40);
+      await k.wait(3.5);
+      k.chapter('turn-on-suggestions');
+      k.say('Claude ▴', 'Suggest code as you type: off until you turn it on');
+      await k.click('Claude ▴');
+      await k.wait(1.6);
+      await k.click('Suggest code as you type');
+      await k.wait(1.4);
+      k.key('Escape');
+      k.say('Click', 'Back to the editor');
+      await k.click('pub fn table');
+      await k.wait(0.8);
+      await k.press('Ctrl+End', 'The end of the file', 'ctrl+End', 0.6);
+      k.say('"pub const MIN: f64 = "', 'Type, and pause at the end of a line');
+      await k.type('\n/// The lowest the sea gets, in meters.\npub const MIN: f64 = ', 60);
+      await k.until(/= 0\.4;/, 30);
+      k.say('', "Claude's suggestion shows dim after the cursor");
+      await k.wait(2.5);
+      await k.press('Tab', 'Take it', 'Tab', 2);
+    },
+  },
+  {
+    name: 'find-and-read',
+    async run(k) {
+      k.chapter('find-a-file');
+      await k.press('Ctrl+P', 'Open file: every file in the project', 'ctrl+p', 0.8);
+      k.say('"wavrs"', 'A few letters of its name, in order');
+      await k.type('wavrs', 120);
+      await k.wait(1.4);
+      await k.press('Enter', 'Open src/wave.rs', 'Return', 1.6);
+      k.chapter('search-the-project');
+      await k.press('Alt+F', 'Search the project', 'alt+f', 0.8);
+      k.say('"height("', 'The text to find');
+      await k.type('height(', 90);
+      await k.wait(0.6);
+      await k.press('Enter', 'Every match, as path:line: text', 'Return', 2.4);
+      k.poster();
+      await k.press('↓', 'Pick one: the call in table()', 'Down', 1);
+      await k.press('Enter', 'Open it at its line', 'Return', 1.4);
+      k.chapter('jump-to-definitions');
+      k.key('Left');
+      await k.press('F12', "Go to the definition of what's under the cursor", 'F12', 1.6);
+      await k.press('y', 'The first time, say yes to the language server', 'y', 2);
+      k.say('F12', 'Again, once rust-analyzer is up');
+      // Line 11, under the tab bar.
+      await k.retry('F12', () => k.cursor().row === 12);
+      k.say('', 'pub fn height, the definition');
+      await k.wait(2.4);
+      await k.press('Shift+F12', 'Come back', 'shift+F12', 2.2);
+      k.chapter('read-markdown-and-svg');
+      await openFile(k, 'readme', 'README.md shows as GitHub renders it');
+      await k.wait(2);
+      await k.press('PgDn', 'Scroll the preview', 'Next', 2.4);
+      await k.press('Alt+V', 'Switch to the code', 'alt+v', 2.4);
+      await k.press('Alt+V', 'And back to the preview', 'alt+v', 1.6);
+      await openFile(k, 'logo', 'An SVG shows as a picture');
+      await k.wait(2.4);
+      k.chapter('look-at-pictures');
+      await openFile(k, 'harborpng', 'PNG, JPEG, GIF, WebP, BMP and ICO open as pictures');
+      await k.wait(4);
+    },
+  },
+  {
+    // The tutorials page's overview: a minute of the rest.
+    name: 'tour',
+    welcome: true,
+    ready: 'Open a folder',
+    setup: (root) => hoursBranch(root, false),
+    replies: [FIX_LOOP, COMMITS],
+    async run(k) {
+      k.say('kalipso', 'The multi-agent IDE that lives in your terminal');
+      await k.wait(2);
+      await k.press('Enter', 'Open a project', 'Return', 1);
+      await k.until('for shortcuts');
+      k.say('', 'Files, an editor, and Claude Code beside them');
+      await k.wait(2.5);
+      await k.press('Alt+3', 'History: every branch as a graph', 'alt+3', 2.4);
+      await openFile(k, 'wave');
+      await askAboutTheLoop(k);
+      await acceptTheFix(k);
+      await k.wait(2);
+      k.say('Changes', 'Click it: every change on the branch');
+      await k.click('Changes');
+      await k.wait(1.6);
+      await k.press('c', 'Claude writes Conventional Commits', 'c', 0.5);
+      await k.until(/these 3 commits/, 40);
+      await k.wait(3.5);
+      await k.press('y', 'Make them', 'y', 2);
+      k.say('Click', 'The Terminal pane');
+      await k.click('Claude Code');
+      await k.wait(0.8);
+      await k.press('Alt+T', 'Twelve coding agents, side by side', 'alt+t', 3);
+      k.key('Escape');
+      await k.wait(0.5);
+      k.say('Theme ▴', 'Ten themes');
+      await k.click('Theme ▴');
+      await k.wait(1);
+      for (let i = 0; i < 4; i++) k.key('Down'), await k.wait(0.9);
+      k.key('Escape');
+      k.say('', 'kalipso.sh/tutorials');
+      await k.wait(2);
+    },
+  },
+];
