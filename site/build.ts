@@ -33,6 +33,7 @@ const TUTORIAL_ICONS: Record<string, Icon> = {
   'ask-in-the-editor': 'chat',
   'find-and-read': 'search',
   'projects-in-tabs': 'layers',
+  'tab-menus': 'columns',
 };
 /** Where the site is served from: GitHub Pages' /kalipso/ by default, / on kalipso.sh. Only 404.html needs it. */
 const BASE = process.env.SITE_BASE ?? '/kalipso/';

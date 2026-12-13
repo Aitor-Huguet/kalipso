@@ -114,6 +114,25 @@ const FILE_MENU: [&str; 15] = [
     "Files: delete for good",
     "Files: collapse all folders",
 ];
+/// The right-click menu of an editor or Terminal tab: each row's label, and the command it runs.
+const TAB_MENU: [(&str, &str); 5] = [
+    ("New tab", "New tab in the focused pane"),
+    ("Reopen the tab closed last", "Reopen the tab closed last"),
+    ("Duplicate", "Duplicate the focused tab"),
+    ("Rename", "Rename the focused tab"),
+    ("Close", "Close the focused tab"),
+];
+/// A project tab's, on the Kalipso window's tab row.
+const PROJECT_TAB_MENU: [(&str, &str); 5] = [
+    ("New project tab", "New project tab: the welcome"),
+    (
+        "Reopen the tab closed last",
+        "Reopen the project tab closed last",
+    ),
+    ("Duplicate", "Duplicate the project tab"),
+    ("Rename", "Rename the project tab"),
+    ("Close", "Close the project tab"),
+];
 /// Seconds before the footer's quotes move on by one, when they don't all fit.
 const QUOTE_TURN: u32 = 3;
 /// Seconds a status message shows, unless a key clears it first.
@@ -335,10 +354,9 @@ fn file_menu_row(command: &Command) -> String {
     let name = command.name.trim_start_matches("Files: ");
     let mut letters = name.chars();
     let first = letters.next().map(|c| c.to_uppercase().collect::<String>());
-    format!(
-        "{:<38}{}",
-        first.unwrap_or_default() + letters.as_str(),
-        command.keys
+    commands::row(
+        &(first.unwrap_or_default() + letters.as_str()),
+        command.keys,
     )
 }
 
@@ -565,6 +583,25 @@ pub struct App {
     agents_sent: [usize; 4],
     window_asks: u32,
     asked_ghost: Option<(u64, editor::Ghost)>,
+    /// In the Kalipso window: this tab's pane, and the window's tabs as its record last had
+    /// them, which this draws on its top row in place of WezTerm's tab bar, so a right-click on
+    /// one opens its menu. See `desktop/kalipso.lua`.
+    window_pane: Option<u64>,
+    window_tabs: Vec<session::WindowTab>,
+    /// When the record last changed, to read it again only then.
+    window_read: Option<std::time::SystemTime>,
+    /// Where each of those tabs was drawn, and the + after them, at `window_tabs.len()`.
+    window_hits: TabHits,
+    /// Whether the window was last told that this draws its tabs.
+    tabs_sent: Option<bool>,
+    /// The pane of the project tab whose menu is open.
+    menu_pane: Option<u64>,
+    /// The project tab the left button went down on: a release on it goes to it, and on
+    /// another tab moves it there.
+    window_drag: Option<usize>,
+    /// Set for a second tab on a project, as a duplicate is: it starts afresh, and leaves the
+    /// project's saved session to the first.
+    pub fresh: bool,
 }
 
 impl App {
@@ -659,6 +696,14 @@ impl App {
             agents_sent: [0; 4],
             window_asks: 0,
             asked_ghost: None,
+            window_pane: (std::env::var("WEZTERM_PANE").ok()).and_then(|pane| pane.parse().ok()),
+            window_tabs: Vec::new(),
+            window_read: None,
+            window_hits: TabHits::default(),
+            tabs_sent: None,
+            menu_pane: None,
+            window_drag: None,
+            fresh: false,
         }
         .with_saved_settings()
     }
@@ -824,7 +869,7 @@ impl App {
                     .map(Command::item)
                     .collect();
                 // A setting rather than Ctrl+B's command, which would move the focus first.
-                items.push(format!("{SHOW_FILES:<46}Ctrl+B"));
+                items.push(commands::row(SHOW_FILES, "Ctrl+B"));
                 items.push(SHOW_TERMINAL.to_owned());
                 items.extend(LAYOUTS.map(|(name, ..)| name.to_owned()));
                 if self.in_window {
@@ -868,22 +913,41 @@ impl App {
                     [path] => self.display_path(path),
                     paths => format!("{} selected", paths.len()),
                 };
-                let items = (FILE_MENU.iter().enumerate())
-                    .filter(|&(index, name)| {
-                        let anywhere = ["Files: paste", "Files: collapse all folders"];
-                        !targets.is_empty() || index < 4 || anywhere.contains(name)
-                    })
-                    .filter_map(|(_, name)| commands::named(name))
-                    .map(file_menu_row)
-                    .collect();
-                (title, items)
+                (
+                    title,
+                    self.menu(kind).into_iter().map(|(row, _)| row).collect(),
+                )
+            }
+            Popover::Tab => {
+                let title = match self.focus {
+                    Focus::Editor => self.editor.docs.get(self.editor.active).map(Doc::title),
+                    _ => (self.claude.programs().into_iter())
+                        .find(|tab| tab.active)
+                        .map(|tab| tab.title),
+                };
+                let title = title.unwrap_or_else(|| format!("{} tab", self.focus.title().trim()));
+                (
+                    title,
+                    self.menu(kind).into_iter().map(|(row, _)| row).collect(),
+                )
+            }
+            Popover::ProjectTab => {
+                let tabs = &self.window_tabs;
+                let at = tabs.iter().position(|tab| Some(tab.pane) == self.menu_pane);
+                let title = at.map_or("Project tab".to_owned(), |at| {
+                    format!("{}: {}", at + 1, tabs[at].title)
+                });
+                (
+                    title,
+                    self.menu(kind).into_iter().map(|(row, _)| row).collect(),
+                )
             }
             Popover::Actions => {
                 let hidden = &self.left_actions()[self.actions_shown()..];
                 let items = (hidden.iter())
                     .map(|(title, _)| {
                         let (key, label) = title.split_once(' ').unwrap_or((title, ""));
-                        format!("{label:<16}{key}")
+                        commands::row(label, key)
                     })
                     .collect();
                 (format!("More in {}", LEFT_TABS[self.left]), items)
@@ -906,6 +970,30 @@ impl App {
                 .unwrap_or(0);
         }
         self.modal = Some(modal);
+    }
+
+    /// A right-click menu's rows, each with the command it runs. Empty for other popovers.
+    fn menu(&self, kind: Popover) -> Vec<(String, &'static Command)> {
+        let table: &[(&str, &str)] = match kind {
+            Popover::Tab => &TAB_MENU,
+            Popover::ProjectTab => &PROJECT_TAB_MENU,
+            Popover::Files => {
+                let targets = self.files.targets();
+                return (FILE_MENU.iter().enumerate())
+                    .filter(|&(index, name)| {
+                        let anywhere = ["Files: paste", "Files: collapse all folders"];
+                        !targets.is_empty() || index < 4 || anywhere.contains(name)
+                    })
+                    .filter_map(|(_, name)| commands::named(name))
+                    .map(|command| (file_menu_row(command), command))
+                    .collect();
+            }
+            _ => return Vec::new(),
+        };
+        (table.iter())
+            .filter_map(|&(label, name)| Some((label, commands::named(name)?)))
+            .map(|(label, command)| (commands::row(label, command.keys), command))
+            .collect()
     }
 
     /// A Project popover row that isn't a command: a recent project to switch to, or what to do.
@@ -1375,6 +1463,10 @@ impl App {
 
     /// Reopens the files and tabs that were open here last time.
     pub fn restore_session(&mut self) {
+        self.read_window(); // Before the first frame, which draws its tabs.
+        if self.fresh {
+            return;
+        }
         let path = session::file(&self.servers.config_path, &self.root);
         let Some(saved) =
             (fs::read(&path).ok()).and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
@@ -1389,7 +1481,7 @@ impl App {
     /// Saves what's open, when it has changed, so closing the window loses none of it.
     fn save_session(&mut self) {
         let now = session::save(&self.root, &self.editor, &self.claude);
-        if now == self.session {
+        if now == self.session || self.fresh {
             return;
         }
         let path = session::file(&self.servers.config_path, &self.root);
@@ -2968,6 +3060,7 @@ impl App {
             Event::Input(TermEvent::Resize(..)) => self.needs_draw = true,
             Event::Input(_) => {}
             Event::Tick => {
+                self.read_window();
                 self.save_session();
                 let tree = self.files.check_disk();
                 let docs = self.editor.check_disk();
@@ -3123,6 +3216,11 @@ impl App {
             self.edge_sent = Some(edge);
             self.to_terminal += &theme::user_var("KALIPSO_EDGE", edge);
         }
+        let drawn = self.draws_window_tabs();
+        if self.in_window && self.tabs_sent != Some(drawn) {
+            self.tabs_sent = Some(drawn);
+            self.to_terminal += &theme::user_var("KALIPSO_TABS", if drawn { "1" } else { "" });
+        }
         let unsaved = self.editor.has_unsaved();
         if self.in_window && self.unsaved_sent != Some(unsaved) {
             self.unsaved_sent = Some(unsaved);
@@ -3250,13 +3348,24 @@ impl App {
             self.quit();
             return true;
         }
-        // Alt+Shift+←/→ moves the focused pane's border, or the editor's on that side.
+        // The Kalipso window's Ctrl+Shift+W closes this project's tab, by quitting.
+        if self.in_window
+            && key.modifiers == KeyModifiers::CONTROL | KeyModifiers::SHIFT
+            && matches!(key.code, KeyCode::Char('w' | 'W'))
+        {
+            self.leave(Then::Quit);
+            return true;
+        }
         if key.modifiers == KeyModifiers::ALT | KeyModifiers::SHIFT {
             let step = match key.code {
                 KeyCode::Left => -2,
                 KeyCode::Right => 2,
+                KeyCode::Char('t' | 'T') => return self.reopen_tab(),
+                KeyCode::Char('d' | 'D') => return self.duplicate_tab(),
+                KeyCode::Char('r' | 'R') => return self.rename_tab(),
                 _ => return false,
             };
+            // Alt+Shift+←/→ moves the focused pane's border, or the editor's on that side.
             let border = match (self.focus, step < 0) {
                 (Focus::Editor, true) => Focus::Files,
                 (Focus::Editor, false) => Focus::Claude,
@@ -3366,6 +3475,75 @@ impl App {
             Focus::Claude => self.claude.new_menu(),
             Focus::Files => {}
         }
+    }
+
+    /// Alt+Shift+T: opens again the focused pane's tab that closed last. Returns that it took
+    /// the key, as the next two do.
+    fn reopen_tab(&mut self) -> bool {
+        let reopened = match self.focus {
+            Focus::Editor => Ok(self.editor.reopen()),
+            Focus::Claude => self.claude.reopen(),
+            Focus::Files => return true,
+        };
+        match reopened {
+            Ok(true) => {}
+            Ok(false) => self.message = Some("No closed tab to reopen".to_owned()),
+            Err(err) => self.message = Some(err),
+        }
+        true
+    }
+
+    /// Alt+Shift+D: a new tab like the focused one: a copy of its file, or the same program.
+    fn duplicate_tab(&mut self) -> bool {
+        let duplicated = match self.focus {
+            Focus::Editor => self.editor.duplicate().map(|copy| {
+                if let Some(copy) = copy {
+                    self.files.reveal(&copy);
+                    self.message = Some(format!("Duplicated as {}", self.display_path(&copy)));
+                }
+            }),
+            Focus::Claude => self.claude.duplicate(),
+            Focus::Files => Ok(()),
+        };
+        if let Err(err) = duplicated {
+            self.message = Some(err);
+        }
+        true
+    }
+
+    /// Alt+Shift+R: renames the focused tab: its file, a Terminal tab's name, or an untitled
+    /// file by saving it.
+    fn rename_tab(&mut self) -> bool {
+        match self.focus {
+            Focus::Editor => match self.editor.doc() {
+                Some(doc) if doc.is_proposal() || doc.is_view() => {
+                    self.message = Some("Only a file's tab can be renamed".to_owned())
+                }
+                Some(doc) => match doc.path.clone() {
+                    Some(path) => self.run_files_cmd(FilesCmd::Rename(path)),
+                    None => self.run_editor_cmd(EditorCmd::SaveAs),
+                },
+                None => {}
+            },
+            Focus::Claude => {
+                let active = self.claude.programs().into_iter().find(|tab| tab.active);
+                match active {
+                    Some(tab) => self.ask_tab_name(tab.number),
+                    None => self.message = Some("Pick what the tab runs first".to_owned()),
+                }
+            }
+            Focus::Files => {}
+        }
+        true
+    }
+
+    /// Asks the new name of the Terminal tab with this number, which is the active one.
+    fn ask_tab_name(&mut self, number: u64) {
+        let name = self.claude.name(number).unwrap_or_default();
+        // By its place, as its title shows it.
+        let place = self.claude.active + 1;
+        let title = format!("Rename tab {place} to (empty for its program's title)");
+        self.modal = Some(Modal::input(title, &name, Then::RenameTab(number)));
     }
 
     fn close_tab(&mut self) {
@@ -3793,10 +3971,18 @@ impl App {
         let Some(mut choice) = shown.get(*selected).map(|&index| items[index].clone()) else {
             return;
         };
-        // The Files menu's rows are shorter than the commands they run.
-        if matches!(then, Then::Popover(Popover::Files))
-            && let Some(command) = (commands::COMMANDS.iter()).find(|c| file_menu_row(c) == choice)
+        // A right-click menu's rows are shorter than the commands they run.
+        if let Then::Popover(kind) = then
+            && let Some((_, command)) =
+                (self.menu(*kind).into_iter()).find(|(row, _)| *row == choice)
         {
+            // On the project tab clicked, which may not be this one.
+            if let (Action::Window(what), Some(pane)) = (command.action, self.menu_pane)
+                && *kind == Popover::ProjectTab
+            {
+                self.modal = None;
+                return self.ask_window(&format!("{what} {pane}"));
+            }
             choice = command.item();
         }
         if matches!(then, Then::Popover(_))
@@ -4262,10 +4448,40 @@ impl App {
             self.anchor = Some(rect);
             return self.run_command(command);
         }
+        if let MouseEventKind::Down(button) = mouse.kind
+            && let Some(index) = self.window_hits.at(mouse.column, mouse.row)
+        {
+            return self.on_window_tab(index, button, Rect::new(mouse.column, mouse.row, 1, 1));
+        }
+        if let Some(from) = self.window_drag {
+            match mouse.kind {
+                MouseEventKind::Drag(_) => return,
+                MouseEventKind::Up(_) => {
+                    self.window_drag = None;
+                    let to = self.window_hits.at(mouse.column, mouse.row);
+                    return self.drop_window_tab(from, to);
+                }
+                _ => self.window_drag = None,
+            }
+        }
         if self.drag_border(mouse) {
             return;
         }
         let under = self.areas.pane_at(mouse.column, mouse.row);
+        // A right-click on an editor or Terminal tab shows it, and opens its menu.
+        if mouse.kind == MouseEventKind::Down(MouseButton::Right)
+            && let Some(pane) = under
+            && let Some(index) = match pane {
+                Focus::Editor => self.editor.tab_at(mouse.column, mouse.row),
+                Focus::Claude => self.claude.tab_at(mouse.column, mouse.row),
+                Focus::Files => None,
+            }
+        {
+            self.set_focus(pane);
+            self.show_tab(index);
+            self.anchor = Some(Rect::new(mouse.column, mouse.row, 1, 1));
+            return self.open_popover(Popover::Tab);
+        }
         self.track_selection(mouse, under);
         let target = match mouse.kind {
             MouseEventKind::Down(_) => {
@@ -4286,14 +4502,8 @@ impl App {
             }
             Some(Focus::Claude) => {
                 match self.claude.on_mouse(mouse) {
-                    Ok(Some(number)) => {
-                        let name = self.claude.name(number).unwrap_or_default();
-                        // By its place, as its title shows it: the double click made it active.
-                        let place = self.claude.active + 1;
-                        let title =
-                            format!("Rename tab {place} to (empty for its program's title)");
-                        self.modal = Some(Modal::input(title, &name, Then::RenameTab(number)));
-                    }
+                    // The double click made it active.
+                    Ok(Some(number)) => self.ask_tab_name(number),
                     Ok(None) => {}
                     Err(err) => self.message = Some(err),
                 }
@@ -4304,6 +4514,94 @@ impl App {
             }
             None => {}
         }
+    }
+
+    /// A click on the Kalipso window's tab `index`, drawn at `at`, or on the + after them: the
+    /// left button goes to it, or drags it to another place, the middle one closes it and the
+    /// right one opens its menu.
+    fn on_window_tab(&mut self, index: usize, button: MouseButton, at: Rect) {
+        let Some(pane) = self.window_tabs.get(index).map(|tab| tab.pane) else {
+            return self.ask_window("tab"); // The +.
+        };
+        match button {
+            // It goes there when the button comes up, unless that's on another tab.
+            MouseButton::Left => self.window_drag = Some(index),
+            MouseButton::Middle => self.ask_window(&format!("close {pane}")),
+            MouseButton::Right => {
+                self.menu_pane = Some(pane);
+                self.anchor = Some(at);
+                self.open_popover(Popover::ProjectTab);
+            }
+        }
+    }
+
+    /// The left button, down on project tab `from`, came up on tab `to`, if on one: the same tab
+    /// is a click, which goes to it, and another moves the tab there.
+    fn drop_window_tab(&mut self, from: usize, to: Option<usize>) {
+        let count = self.window_tabs.len();
+        let Some(to) = to.filter(|&to| to < count && from < count) else {
+            return;
+        };
+        let pane = self.window_tabs[from].pane;
+        if to != from {
+            // Moved here at once, for the row not to wait on the window's record.
+            let tab = self.window_tabs.remove(from);
+            self.window_tabs.insert(to, tab);
+            self.ask_window(&format!("move {pane} {to}"));
+        } else if Some(pane) != self.window_pane {
+            self.ask_window(&format!("activate {pane}"));
+        }
+    }
+
+    /// Reads the Kalipso window's record of its tabs again, if it changed.
+    fn read_window(&mut self) {
+        let Some(pane) = self.window_pane.filter(|_| self.in_window) else {
+            return;
+        };
+        let file = session::window_file(&self.servers.config_path);
+        let changed = fs::metadata(&file).and_then(|meta| meta.modified()).ok();
+        if changed.is_none() || changed != self.window_read {
+            self.window_read = changed;
+            let tabs = session::window_tabs(&self.servers.config_path, pane);
+            self.needs_draw |= tabs != self.window_tabs;
+            self.window_tabs = tabs;
+        }
+    }
+
+    /// Whether this draws the Kalipso window's tabs: when it has more than this one.
+    fn draws_window_tabs(&self) -> bool {
+        self.in_window && self.window_tabs.len() > 1
+    }
+
+    /// The Kalipso window's tabs on the top row, as its tab bar shows them, then a +: each with
+    /// its number, its title and what its agents are doing, this one's as they are now.
+    fn draw_window_tabs(&mut self, frame: &mut Frame, area: Rect) {
+        const PLUS: &str = " + ";
+        let tabs = &self.window_tabs;
+        let titles: Vec<String> = (tabs.iter().enumerate())
+            .map(|(index, tab)| format!("{}: {}", index + 1, tab.title))
+            .collect();
+        let marks: Vec<Span<'static>> = (tabs.iter())
+            .map(|tab| match Some(tab.pane) == self.window_pane {
+                true => agents_mark(self.claude.statuses()),
+                false => agents_mark(tab.agents),
+            })
+            .collect();
+        let active = (tabs
+            .iter()
+            .position(|tab| Some(tab.pane) == self.window_pane))
+        .unwrap_or(0);
+        let room = Rect {
+            width: area.width.saturating_sub(PLUS.width() as u16),
+            ..area
+        };
+        let (mut line, mut hits) = tab_line(&titles, &marks, active, room);
+        let plus = Rect::new(area.x + line.width() as u16, area.y, PLUS.width() as u16, 1);
+        line.spans
+            .push(Span::styled(PLUS, Style::new().fg(Color::Gray)));
+        hits.0.push((titles.len(), plus.intersection(area)));
+        frame.render_widget(Paragraph::new(line), area);
+        self.window_hits = hits;
     }
 
     /// Dragging the border between two panes resizes them. Returns whether it used the mouse.
@@ -4447,7 +4745,14 @@ impl App {
         let active = (self.editor.docs.get(self.editor.active)).and_then(|doc| doc.path.as_deref());
         self.files.set_active(active);
         let (files, claude) = self.shown_widths();
-        self.areas = Areas::compute(frame.area(), self.zoom.then_some(self.focus), files, claude);
+        let mut area = frame.area();
+        self.window_hits = TabHits::default();
+        if self.draws_window_tabs() && area.height > 2 {
+            self.draw_window_tabs(frame, Rect { height: 1, ..area });
+            area.y += 1;
+            area.height -= 1;
+        }
+        self.areas = Areas::compute(area, self.zoom.then_some(self.focus), files, claude);
         for pane in Focus::ALL {
             let area = self.areas.get(pane);
             if area.is_empty() {
@@ -4839,6 +5144,22 @@ impl App {
 }
 
 /// The percent a Layout popover's opacity row is for.
+/// What a project's agents are doing, for its tab, from how many wait on an answer, work, are
+/// done and failed: `?2` for two waiting, else the mark of the first of failed, working and done.
+fn agents_mark([blocked, working, done, failed]: [usize; 4]) -> Span<'static> {
+    let status = match () {
+        _ if blocked > 0 => {
+            let chip = term::mark(term::Status::Blocked);
+            return Span::styled(format!("?{blocked}"), chip.style);
+        }
+        _ if failed > 0 => term::Status::Error,
+        _ if working > 0 => term::Status::Working,
+        _ if done > 0 => term::Status::Done,
+        _ => term::Status::Idle,
+    };
+    term::mark(status)
+}
+
 fn opacity_in(item: &str) -> Option<u8> {
     let percent = item.strip_prefix(OPACITY)?.split('%').next()?;
     percent.parse().ok()

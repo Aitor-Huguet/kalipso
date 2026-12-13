@@ -44,6 +44,20 @@ pub enum Popover {
     Files,
     /// The actions of the Files pane's tab that don't fit its row, behind its ….
     Actions,
+    /// The right-click menu of an editor or Terminal tab, and of a project's tab.
+    Tab,
+    ProjectTab,
+}
+
+impl Popover {
+    /// Whether its rows end in the keys that do the same, drawn as keycaps.
+    pub fn shows_keys(self) -> bool {
+        use Popover::*;
+        matches!(
+            self,
+            Project | Keys | Claude | Git | Layout | Files | Actions | Tab | ProjectTab
+        )
+    }
 }
 
 pub struct Command {
@@ -54,10 +68,25 @@ pub struct Command {
 }
 
 impl Command {
-    /// The command as the F1 list shows it.
+    /// The command as the F1 list and the popovers show it.
     pub fn item(&self) -> String {
-        format!("{:<46}{}", self.name, self.keys)
+        row(self.name, self.keys)
     }
+}
+
+/// A list's row for what some keys do: its label, then the keys after two spaces, which the
+/// lists draw as keycaps on the right. With no keys, the label.
+pub fn row(label: &str, keys: &str) -> String {
+    match keys {
+        "" => label.to_owned(),
+        keys => format!("{label}  {keys}"),
+    }
+}
+
+/// A list row's label and its keys, as [`row`] made it, or `None` for a row with no keys.
+pub fn split_row(item: &str) -> Option<(&str, &str)> {
+    let (label, keys) = item.rsplit_once("  ")?;
+    (!keys.is_empty() && !keys.starts_with(' ')).then(|| (label.trim_end(), keys))
 }
 
 const NONE: KeyModifiers = KeyModifiers::NONE;
@@ -161,6 +190,24 @@ pub const COMMANDS: &[Command] = &[
         Here,
         &[(Char('t'), ALT)],
     ),
+    keys(
+        "Reopen the tab closed last",
+        "Alt+Shift+T",
+        Here,
+        &[(Char('T'), ALT.union(SHIFT))],
+    ),
+    keys(
+        "Duplicate the focused tab",
+        "Alt+Shift+D",
+        Here,
+        &[(Char('D'), ALT.union(SHIFT))],
+    ),
+    keys(
+        "Rename the focused tab",
+        "Alt+Shift+R",
+        Here,
+        &[(Char('R'), ALT.union(SHIFT))],
+    ),
     keys("Close the focused tab", "Alt+W", Here, &[(Char('w'), ALT)]),
     keys(
         "Previous tab in the focused pane",
@@ -181,6 +228,14 @@ pub const COMMANDS: &[Command] = &[
         &[(Char('o'), ALT)],
     ),
     window("New project tab: the welcome", "Ctrl+Shift+T", "tab"),
+    window(
+        "Reopen the project tab closed last",
+        "Ctrl+Shift+R",
+        "reopen",
+    ),
+    window("Duplicate the project tab", "Ctrl+Shift+D", "duplicate"),
+    window("Rename the project tab", "Alt+R", "rename"),
+    window("Close the project tab", "Ctrl+Shift+W", "close"),
     window("New window: the welcome", "", "window"),
     window("Next project tab", "Ctrl+Tab", "next"),
     window("Previous project tab", "Ctrl+Shift+Tab", "previous"),

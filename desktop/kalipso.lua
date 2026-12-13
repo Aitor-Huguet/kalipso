@@ -24,9 +24,15 @@ config.enable_kitty_keyboard = true
 --                    colors, background, foreground and cursor, then a gradient's from the top.
 --   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next`, `previous`,
 --                    `fullscreen` (Alt+Enter's) or `quit` (all the tabs), then a count, so asking the same again is still a change.
+--                    Also what its tab row and their menu ask of a tab, by a pane in it, or
+--                    else of the tab in front: `activate`, `move <pane> <place>`, `reopen`,
+--                    `duplicate`, `rename` and `close`.
 --   KALIPSO_EDGE     `first` or `last` when Alt+← or Alt+→ would walk out of its tabs.
 --   KALIPSO_ROOT     its project's folder, and KALIPSO_UNSAVED `1` while it has unsaved files,
 --                    for the tabs the windows keep, see `remember`.
+--   KALIPSO_TABS     `1` while it draws the window's tabs on its top row, from what `remember`
+--                    writes, so a right-click on one opens their menu: WezTerm's own tab bar
+--                    hides while that tab is in front. WezTerm's right-click shows its tab list.
 -- Opacity and theme are also read on each status update: one set as the window opens comes
 -- before it listens.
 local themes = {} -- The theme each window was given last, to give it only once.
@@ -121,6 +127,18 @@ local function follow(window, pane)
   fit(window, pane) -- Also when the font's size changes, which isn't a resize.
   local vars = pane:get_user_vars()
   local overrides = window:get_config_overrides() or {}
+  local front, drawn = window:active_tab(), false
+  for _, each in ipairs(front and front:panes() or {}) do
+    drawn = drawn or each:get_user_vars().KALIPSO_TABS == '1'
+  end
+  local bar = nil -- base.lua's.
+  if drawn then
+    bar = false
+  end
+  if overrides.enable_tab_bar ~= bar then
+    overrides.enable_tab_bar = bar
+    window:set_config_overrides(overrides)
+  end
   local percent = tonumber(vars.KALIPSO_OPACITY)
   if percent and overrides.window_background_opacity ~= percent / 100 then
     overrides.window_background_opacity = percent / 100
@@ -161,42 +179,65 @@ local record = config_home .. '/kalipso/window.json'
 local written -- What was last written, to write only changes.
 local leaving -- Set when kalipso-cli quits them all, to keep the tabs they were.
 
--- Writes down the tabs as they are now. Run on status updates, about once a second, so a tab
--- closed is dropped and the tabs a closed window had stay written.
+-- Each pane's tab as last written down, and the tabs closed since Kalipso started, the last last,
+-- for Ctrl+Shift+R. A project's tab keeps its folder while its kalipso-cli quits, see below.
+local seen, closed = {}, {}
+
+-- Writes down the tabs as they are now, each with the title its tab shows and, for a project,
+-- what its agents are doing, for kalipso-cli to draw them. Run on status updates, about once a
+-- second, so a tab closed is dropped and the tabs a closed window had stay written.
 -- ponytail: kalipso-cli clears its user vars just before it exits, so a tab written down in that
 -- moment is kept as a shell in its folder. Telling kalipso-cli's process apart would fix it.
 local function remember()
   if not unix or leaving then
     return
   end
-  local windows = {}
+  local windows, now = {}, {}
   for _, window in ipairs(wezterm.mux.all_windows()) do
     local tabs, active = {}, 0
     for _, info in ipairs(window:tabs_with_info()) do
-      local tab -- Nil for a shell, false for a tab on the welcome.
+      local tab, title
       for _, pane in ipairs(info.tab:panes()) do
         local vars = pane:get_user_vars()
         if (vars.KALIPSO_ROOT or '') ~= '' then
           local unsaved = vars.KALIPSO_UNSAVED == '1'
-          tab = { pane = pane:pane_id(), root = vars.KALIPSO_ROOT, unsaved = unsaved }
-        elseif vars.KALIPSO == '1' and tab == nil then
-          tab = false
+          tab = { pane = pane:pane_id(), root = vars.KALIPSO_ROOT, unsaved = unsaved, agents = vars.KALIPSO_AGENTS }
+          title = pane:get_title()
+        elseif vars.KALIPSO == '1' and not tab then
+          tab, title = { pane = pane:pane_id(), welcome = true }, pane:get_title()
         end
       end
-      if tab == nil then
+      if not tab then
         local pane = info.tab:active_pane()
         local cwd = pane:get_current_working_dir()
-        tab = cwd and { pane = pane:pane_id(), cwd = cwd.file_path }
+        tab, title = { pane = pane:pane_id(), cwd = cwd and cwd.file_path }, pane:get_title()
       end
-      if tab then
-        tabs[#tabs + 1] = tab
-        if info.is_active then
-          active = #tabs - 1
-        end
+      local named = info.tab:get_title()
+      tab.title = named ~= '' and named or title
+      tabs[#tabs + 1] = tab
+      now[tab.pane] = tab
+      if info.is_active then
+        active = #tabs - 1
       end
     end
     if #tabs > 0 then
       windows[#windows + 1] = { active = active, tabs = tabs }
+    end
+  end
+  for id, tab in pairs(seen) do
+    if not now[id] then
+      if tab.root or tab.cwd then
+        closed[#closed + 1] = tab
+        if #closed > 20 then
+          table.remove(closed, 1)
+        end
+      end
+      seen[id] = nil
+    end
+  end
+  for id, tab in pairs(now) do
+    if tab.root or not (seen[id] and seen[id].root) then
+      seen[id] = tab
     end
   end
   local json = wezterm.json_encode(windows)
@@ -207,6 +248,121 @@ local function remember()
     os.rename(record .. '.tmp', record)
     written = json
   end
+end
+
+-- How to open a tab written down by `remember` again: a project's kalipso-cli in its folder,
+-- afresh when `fresh`, as a second tab on a project starts, or a shell in its folder. Nil when
+-- the folder is gone.
+local function spawn_of(tab, fresh)
+  local dir = tab.root or tab.cwd
+  if type(dir) ~= 'string' or not pcall(wezterm.read_dir, dir) then
+    return nil
+  end
+  local spawn = { cwd = dir } -- A shell.
+  if tab.root then
+    spawn.args = { 'sh', '-c', 'PATH="$HOME/.local/bin:$PATH" exec kalipso-cli "$1"', 'sh', dir }
+    if fresh then
+      spawn.set_environment_variables = { KALIPSO_FRESH = '1' }
+    end
+  end
+  return spawn
+end
+
+-- The tab that holds the pane `id`, and its kalipso-cli's pane if it runs a project.
+local function tab_of(id)
+  for _, window in ipairs(wezterm.mux.all_windows()) do
+    for _, tab in ipairs(window:tabs()) do
+      for _, pane in ipairs(tab:panes()) do
+        if pane:pane_id() == id then
+          return tab
+        end
+      end
+    end
+  end
+end
+local function project_of(tab)
+  for _, pane in ipairs(tab:panes()) do
+    if (pane:get_user_vars().KALIPSO_ROOT or '') ~= '' then
+      return pane
+    end
+  end
+end
+local function is_open(root)
+  for _, window in ipairs(wezterm.mux.all_windows()) do
+    for _, tab in ipairs(window:tabs()) do
+      local project = project_of(tab)
+      if project and project:get_user_vars().KALIPSO_ROOT == root then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+-- Alt+R names the tab as base.lua's does, but an empty name gives it back the project's. Ctrl+C
+-- leaves it as it was: the prompt takes Esc as a key, not as cancel.
+local rename = act.PromptInputLine {
+  description = 'Rename tab (empty for its own name, Ctrl+C to cancel)',
+  action = wezterm.action_callback(function(window, _, line)
+    if line then
+      window:active_tab():set_title(line)
+    end
+  end),
+}
+
+-- What the tabs' menu does, on kalipso-cli's tab row and by keys. Each takes the GUI window and
+-- the tab, which those that show something bring to the front first.
+local tabs = {}
+-- Ctrl+Shift+R: the tab closed last, with its project or in its folder.
+function tabs.reopen(window, tab)
+  while #closed > 0 do
+    local kept = table.remove(closed)
+    local spawn = spawn_of(kept, kept.root and is_open(kept.root))
+    if spawn then
+      return window:perform_action(act.SpawnCommandInNewTab(spawn), tab:active_pane())
+    end
+  end
+end
+-- Ctrl+Shift+D: a new tab on the same project, which starts afresh and leaves the project's
+-- saved session to the first, or a shell in the same folder, or another welcome.
+function tabs.duplicate(window, tab)
+  local project, spawn = project_of(tab), nil
+  if project then
+    spawn = spawn_of({ root = project:get_user_vars().KALIPSO_ROOT }, true)
+  elseif tab:active_pane():get_user_vars().KALIPSO == '1' then
+    spawn = welcome
+  else
+    local cwd = tab:active_pane():get_current_working_dir()
+    spawn = { cwd = cwd and cwd.file_path }
+  end
+  if spawn then
+    window:perform_action(act.SpawnCommandInNewTab(spawn), tab:active_pane())
+  end
+end
+function tabs.rename(window, tab)
+  tab:activate()
+  window:perform_action(rename, tab:active_pane())
+end
+-- Ctrl+Shift+W: a project's by its kalipso-cli, which first asks about unsaved files and open
+-- Terminal tabs, as Ctrl+Q does, and the rest as WezTerm closes them.
+function tabs.close(window, tab)
+  tab:activate()
+  local project = project_of(tab)
+  if project then
+    -- Ctrl+Shift+W as the kitty keyboard protocol writes it. WezTerm's SendKey would send a plain
+    -- Ctrl+W, which kalipso-cli leaves to the Terminal tab's program.
+    project:send_text '\x1b[119;6u'
+  else
+    window:perform_action(act.CloseCurrentTab { confirm = true }, tab:active_pane())
+  end
+end
+function tabs.activate(_, tab)
+  tab:activate()
+end
+-- Dragged on kalipso-cli's tab row to `place`, counted from 0.
+function tabs.move(window, tab, place)
+  tab:activate()
+  window:perform_action(act.MoveTab(place), tab:active_pane())
 end
 
 wezterm.on('update-status', function(window, pane)
@@ -240,6 +396,13 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
     end
   elseif what == 'next' or what == 'previous' then
     window:perform_action(act.ActivateTabRelative(what == 'next' and 1 or -1), pane)
+  elseif tabs[what] and unix then
+    -- On the tab with this pane, or else the one in front, and a place to move it to.
+    local id, place = value:match '^%a+ (%d+) ?(%d*) %d+$'
+    local tab = id and tab_of(tonumber(id)) or window:active_tab()
+    if tab then
+      tabs[what](window, tab, tonumber(place))
+    end
   elseif what == 'fullscreen' then
     -- Whatever Alt+Enter does in base.lua: fills the screen, or makes the window small again.
     for _, key in ipairs(config.keys) do
@@ -276,16 +439,6 @@ local function walk(side)
     end
   end)
 end
--- Alt+R names the tab as base.lua's does, but an empty name gives it back the project's. Ctrl+C
--- leaves it as it was: the prompt takes Esc as a key, not as cancel.
-local rename = act.PromptInputLine {
-  description = 'Rename tab (empty for its own name, Ctrl+C to cancel)',
-  action = wezterm.action_callback(function(window, _, line)
-    if line then
-      window:active_tab():set_title(line)
-    end
-  end),
-}
 for _, key in ipairs(config.keys) do
   local side = key.mods == 'ALT' and key.key:match '^(%a+)Arrow$'
   if side == 'Left' or side == 'Right' then
@@ -345,6 +498,15 @@ if unix then
   -- A new Kalipso in a new tab, not a shell, by key or the tab bar's +. Ctrl+Tab and
   -- Ctrl+PgUp/PgDn switch between them.
   table.insert(config.keys, { key = 't', mods = 'CTRL|SHIFT', action = act.SpawnCommandInNewTab(welcome) })
+  -- And the rest of the tabs' menu: the tab closed last again, a second one like this, and close
+  -- it as its own program would, asking about unsaved files first. Alt+R renames it.
+  -- In order: each callback's name is counted as it's made, and every reload must make the same.
+  for _, key in ipairs { { 'r', 'reopen' }, { 'd', 'duplicate' }, { 'w', 'close' } } do
+    local run = wezterm.action_callback(function(window)
+      tabs[key[2]](window, window:active_tab())
+    end)
+    table.insert(config.keys, { key = key[1], mods = 'CTRL|SHIFT', action = run })
+  end
   wezterm.on('new-tab-button-click', function(window, pane, button)
     if button == 'Left' then
       window:perform_action(act.SpawnCommandInNewTab(welcome), pane)
@@ -364,27 +526,27 @@ if unix then
       file:close()
       saved = ok and type(windows) == 'table' and windows or {}
     end
-    local opened = false
+    -- A project's second tab, as a duplicate, starts afresh again.
+    local opened, roots = false, {}
     for _, kept in ipairs(saved) do
-      local window
-      for _, tab in ipairs(kept.tabs or {}) do
-        local dir = tab.root or tab.cwd
-        if type(dir) == 'string' and pcall(wezterm.read_dir, dir) then
-          local spawn = { cwd = dir } -- A shell.
-          if tab.root then
-            spawn.args = { 'sh', '-c', 'PATH="$HOME/.local/bin:$PATH" exec kalipso-cli "$1"', 'sh', dir }
-          end
+      local window, active
+      for index, tab in ipairs(kept.tabs or {}) do
+        local spawn = spawn_of(tab, tab.root and roots[tab.root])
+        if spawn then
+          local new
           if window then
-            window:spawn_tab(spawn)
+            new = window:spawn_tab(spawn)
           else
-            _, _, window = wezterm.mux.spawn_window(spawn)
+            new, _, window = wezterm.mux.spawn_window(spawn)
+          end
+          roots[tab.root or ''] = true
+          if index - 1 == tonumber(kept.active) then
+            active = new
           end
         end
       end
       if window then
-        local tabs = window:tabs()
-        local active = tabs[(tonumber(kept.active) or 0) + 1] or tabs[1]
-        active:activate()
+        (active or window:tabs()[1]):activate()
         opened = true
       end
     end
