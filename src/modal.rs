@@ -52,6 +52,10 @@ pub enum Then {
     Find,
     GoToLine,
     Quit,
+    /// In the Kalipso window with other tabs: quit this one, or all of them.
+    QuitTabs,
+    /// Close the Kalipso window and its tabs, to reopen them next time.
+    QuitAll,
     /// Reopen Kalipso in another folder, or on the welcome with `None`.
     Switch(Option<PathBuf>),
     /// The Project popover's: a folder to make and open, a repository to clone and open, and a

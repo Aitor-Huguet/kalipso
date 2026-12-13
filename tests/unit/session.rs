@@ -39,3 +39,34 @@ fn recent_lists_existing_projects_last_worked_in_first() {
     assert!(!nowhere(&dir));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn other_tabs_are_the_window_record_but_this_pane() {
+    let dir = std::env::temp_dir().join(format!("kalipso-window-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let config = dir.join("config.json");
+    assert!(other_tabs(&config, 1).is_empty(), "no record yet");
+    fs::write(window_file(&config), "[").unwrap();
+    assert!(other_tabs(&config, 1).is_empty(), "a broken one");
+
+    // As kalipso.lua writes it: two windows, a project tab, a shell's and another project's.
+    let record = json!([
+        {"active": 1, "tabs": [
+            {"pane": 1, "root": "/code/app", "unsaved": false},
+            {"pane": 2, "root": "/code/site", "unsaved": true},
+        ]},
+        {"active": 0, "tabs": [{"pane": 5, "cwd": "/home"}]},
+    ]);
+    fs::write(window_file(&config), record.to_string()).unwrap();
+    assert_eq!(
+        other_tabs(&config, 1),
+        [(Some(PathBuf::from("/code/site")), true), (None, false)]
+    );
+    assert_eq!(
+        other_tabs(&config, 9).len(),
+        3,
+        "a pane it hasn't recorded yet"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

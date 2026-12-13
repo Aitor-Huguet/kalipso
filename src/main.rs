@@ -47,7 +47,12 @@ use welcome::Choice;
 /// Tells terminals that support it (WezTerm) that Kalipso is running, so a config can
 /// pass Alt+arrows and Alt+1-4 through to us. The value is base64 for "1". See README.
 const USER_VAR_SET: &str = "\x1b]1337;SetUserVar=KALIPSO=MQ==\x07";
-const USER_VAR_CLEAR: &str = "\x1b]1337;SetUserVar=KALIPSO=\x07";
+/// Also clears what the Kalipso window's tab record reads, see `desktop/kalipso.lua`.
+const USER_VAR_CLEAR: &str = concat!(
+    "\x1b]1337;SetUserVar=KALIPSO=\x07",
+    "\x1b]1337;SetUserVar=KALIPSO_ROOT=\x07",
+    "\x1b]1337;SetUserVar=KALIPSO_UNSAVED=\x07",
+);
 /// Saves the terminal's title, and puts it back, where the terminal keeps a stack of them.
 const TITLE_PUSH: &str = "\x1b[22;0t";
 const TITLE_POP: &str = "\x1b[23;0t";
@@ -203,7 +208,13 @@ fn run(
     let name = root
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
-    execute!(stdout(), SetTitle(name.unwrap_or_else(|| "Kalipso".into())))?;
+    // And the folder itself, for the Kalipso window to reopen this tab here next time.
+    let folder = theme::user_var("KALIPSO_ROOT", &root.to_string_lossy());
+    execute!(
+        stdout(),
+        SetTitle(name.unwrap_or_else(|| "Kalipso".into())),
+        Print(folder)
+    )?;
     let _ = std::env::set_current_dir(&root);
     let mut app = App::new(root, tx.clone());
     market::watch(tx.clone());
