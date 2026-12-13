@@ -64,7 +64,9 @@ kalipso-cli reads:
 | `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, shows icons and reopens a new window after an update |
 
 Every Terminal pane tab gets `TERM=xterm-256color`, `COLORTERM=truecolor`, and the
-`CLAUDE_CODE_SSE_PORT` and `ENABLE_IDE_INTEGRATION` that point Claude Code at the editor. Language
+`CLAUDE_CODE_SSE_PORT` and `ENABLE_IDE_INTEGRATION` that point Claude Code at the editor. zsh tabs
+start with a `ZDOTDIR` of kalipso-cli's own, `~/.config/kalipso/shell/zsh`, whose files run yours and
+then add the git branch to the prompt, and bash tabs with a `PROMPT_COMMAND` that adds it. Language
 servers start without the Anthropic, OpenAI, xAI and OpenRouter API keys in their environment: see
 [Consent](language-servers.md#consent).
 

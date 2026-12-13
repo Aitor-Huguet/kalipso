@@ -104,8 +104,10 @@ table in `docs/language-servers.md`.
 
 ### Things that must agree
 
-- The ten themes in `src/theme.rs` are the Kalipso window's, from
-  [wezterm-config](https://github.com/alexcolls/wezterm-config), and the website shows all ten.
+- The first ten themes in `src/theme.rs` are the Kalipso window's, from
+  [wezterm-config](https://github.com/alexcolls/wezterm-config), in its order: the window gets those
+  by number and the others, gradients included, by their colors (`desktop/kalipso.lua`). The website
+  shows them all.
 - `site/build.ts` reads the version, themes and agents from the Rust code, and stops if it can't.
 
 ## Tests

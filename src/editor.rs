@@ -2098,7 +2098,7 @@ impl Editor {
         self.ghost_rows = None;
         if self.docs.is_empty() {
             let hint = Paragraph::new("Ctrl+P finds a file by name. Alt+T starts a new one.")
-                .style(Style::new().fg(Color::DarkGray));
+                .style(Style::new().fg(crate::theme::MUTED));
             frame.render_widget(hint, area);
             return;
         }

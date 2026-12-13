@@ -46,6 +46,11 @@ pick with ↑/↓ and Enter, or click one, and it starts in that tab. Esc closes
 The first tab of a project runs Claude Code. F1 also has "New terminal tab", "New Claude Code tab"
 and "New Codex tab".
 
+A terminal tab's zsh or bash prompt shows the git branch of the folder it's in after the directory,
+`┌──(kali㉿kali)-[~/labs/kalipso]-[dev]` with Kali's prompt, and the commit when no branch is checked
+out. Your own startup files run as usual; prompts that already show git, such as Starship's or
+Oh My Zsh themes', are left as they are.
+
 Drag a tab onto another to put it there. A double click names a tab, in place of its program's
 title (`3 server`, say); an empty name gives the title back. The name is saved with the session,
 so it comes back when the project reopens.

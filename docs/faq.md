@@ -50,7 +50,7 @@ fetches the footer's market quotes, and both can be turned off. Every request is
 ## Kalipso or kalipso-cli?
 
 **kalipso-cli** is the IDE itself, in any terminal you already use. **Kalipso** is a desktop terminal,
-WezTerm with ten themes and FiraCode Nerd Font, that opens kalipso-cli for you. Install both, or just
+WezTerm with twenty themes and FiraCode Nerd Font, that opens kalipso-cli for you. Install both, or just
 kalipso-cli. See the [overview](index.md).
 
 ## Does it work on Windows?

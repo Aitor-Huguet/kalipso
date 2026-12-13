@@ -13,11 +13,12 @@ Enter  Keep it
 Esc  Put back the one you had
 ```
 
-There are ten, the Kalipso window's own, plus your terminal's own colors. They set the terminal's
+There are twenty, five of them gradients, plus your terminal's own colors. They set the terminal's
 colors, so Claude Code and your shells follow them, and the terminal gets its own colors back when you
-quit. The same popover picks an accent color for the focused pane and the selection.
+quit. The Kalipso window draws a gradient behind the text; other terminals get its middle color. The
+same popover picks an accent color for the focused pane and the selection.
 
-This website has the same ten themes, under **Theme ▴** in its footer.
+This website has the same themes, gradients too, under **Theme ▴** in its footer.
 
 ## Shape the panes
 

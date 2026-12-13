@@ -165,16 +165,15 @@ impl Term {
         self.parser.screen().contents()
     }
 
-    /// The tab's number, so tabs that share a title can be told apart, and the name it was given
-    /// or the program's title.
-    fn title(&self) -> String {
+    /// The name the tab was given, or else the program's title, or else what it runs.
+    fn label(&self) -> String {
         match self
             .name
             .as_ref()
             .or(self.parser.callbacks().title.as_ref())
         {
-            Some(title) if !title.is_empty() => format!("{} {title}", self.number),
-            _ => format!("{} {}", self.number, self.kind.name()),
+            Some(title) if !title.is_empty() => title.clone(),
+            _ => self.kind.name().to_owned(),
         }
     }
 
@@ -441,12 +440,13 @@ fn program(
             command
         }
         Kind::Shell => {
-            // The user's login shell.
+            // The user's login shell, with the git branch in its prompt.
             let mut command = CommandBuilder::new_default_prog();
             command.cwd(root);
             for (key, value) in env {
                 command.env(key, value);
             }
+            crate::shell::hook(&mut command);
             command
         }
         Kind::Claude => crate::claude::launch(root, env, claude, conversation, prompt),
@@ -561,10 +561,12 @@ pub enum Tab {
 }
 
 impl Tab {
-    fn title(&self) -> String {
+    /// The tab's `place` in the row, counted from 1 as Alt+1…9 count, so tabs that share a label
+    /// can be told apart and the numbers close up as tabs open, close and move. Then its label.
+    fn title(&self, place: usize) -> String {
         match self {
-            Tab::Menu { number, .. } => format!("{number} new"),
-            Tab::Run(term) => term.title(),
+            Tab::Menu { .. } => format!("{place} new"),
+            Tab::Run(term) => format!("{place} {}", term.label()),
         }
     }
 
@@ -754,7 +756,7 @@ impl Terminals {
             .filter_map(|(index, tab)| match tab {
                 Tab::Run(term) => Some(Running {
                     number: term.number,
-                    title: term.title(),
+                    title: tab.title(index + 1),
                     kind: term.kind,
                     session: term.session.clone(),
                     active: index == self.active,
@@ -973,13 +975,10 @@ impl Terminals {
         }
     }
 
-    /// The name tab `number` was given, or else its program's title, without the number.
+    /// The name tab `number` was given, or else its program's title, without its place.
     pub fn name(&self, number: u64) -> Option<String> {
         self.tabs.iter().find_map(|tab| match tab {
-            Tab::Run(term) if term.number == number => {
-                let title = term.title();
-                Some(title[title.find(' ').map_or(0, |space| space + 1)..].to_owned())
-            }
+            Tab::Run(term) if term.number == number => Some(term.label()),
             _ => None,
         })
     }
@@ -1016,11 +1015,13 @@ impl Terminals {
             let hint = Paragraph::new(
                 "No tab open. Alt+T opens a terminal, Claude Code, Codex or another coding agent.",
             )
-            .style(Style::new().fg(Color::DarkGray));
+            .style(Style::new().fg(crate::theme::MUTED));
             frame.render_widget(hint, area);
             return error;
         }
-        let titles: Vec<String> = self.tabs.iter().map(Tab::title).collect();
+        let titles: Vec<String> = (self.tabs.iter().enumerate())
+            .map(|(index, tab)| tab.title(index + 1))
+            .collect();
         let (tabs, hits) = tab_line(&titles, self.active, area);
         self.hits = hits;
         frame.render_widget(Paragraph::new(tabs), Rect { height: 1, ..area });
