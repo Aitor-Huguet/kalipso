@@ -305,7 +305,8 @@ expect "shell is back after a full-screen program" "vimdone=10"
 key M-Left; focus "Alt+Left leaves the terminal's first tab even mid-session" "2 Editor"
 key M-Right; focus "Alt+Right from the editor's last tab returns to the terminal's first" "3 Terminal"
 key -l 'exit'; key Enter
-gone "exiting closes its tab" "1 claude"
+gone "exiting closes its tab" "2 claude"
+expect "the tab after it takes its number" "1 claude"
 key M-w; expect "closing the last tab shows a hint" "No tab open"
 key M-t; key 2; key -l 'echo back=$((3+3))'; key Enter
 expect "Alt+T starts a new session" "back=6"
@@ -315,7 +316,7 @@ expect "the installer is Anthropic's" "curl -fsSL https://claude.ai/install.sh |
 key Enter; gone "Enter alone closes the tab without installing" "isn't installed"
 key M-t; key 1; key -l 'echo term=$((6*7))'; key Enter
 expect "1 opens a terminal" "term=42"
-expect "the terminal tab is named for it" "5 terminal"
+expect "the terminal tab is named for it, numbered by its place" "2 terminal"
 key M-t; key 3; expect "3 starts Codex, or offers its installer" "Codex isn't installed"
 expect "the Codex installer is OpenAI's" "npm install -g @openai/codex"
 key Enter; gone "Enter closes the Codex tab" "Codex isn't installed"

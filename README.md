@@ -51,7 +51,7 @@ Kalipso is two programs that work well together:
 
 | | **Kalipso** (desktop) | **kalipso-cli** (terminal IDE) |
 |---|---|---|
-| **What** | [WezTerm](https://wezterm.org) with [a curated config](https://github.com/alexcolls/wezterm-config), ten live-switchable themes and FiraCode Nerd Font. On Linux and macOS it opens kalipso-cli in the folder you start it from | The IDE itself, in any terminal: files, git, editor, language servers, Claude Code and other coding agents |
+| **What** | [WezTerm](https://wezterm.org) with [a curated config](https://github.com/alexcolls/wezterm-config), twenty live-switchable themes and FiraCode Nerd Font. On Linux and macOS it opens kalipso-cli in the folder you start it from | The IDE itself, in any terminal: files, git, editor, language servers, Claude Code and other coding agents |
 | **Linux x86_64** | Tested | Tested |
 | **Apple silicon macOS** | Not run by hand yet | Test suite passes, not run by hand yet |
 | **Windows x86_64** | Not run by hand yet | Through WSL |
@@ -192,8 +192,8 @@ Of the agents, Claude Code goes furthest: it also connects to the editor.
 - Buttons whose popovers hold commands and settings: **Project** (switch from a real shell, new,
   clone, run a task, recent projects), **Keys**, **Claude**, **Skills**, **Git**, **Layout**, **Theme**
   and **Stats** (lines by language, TODOs, contributors, branches…).
-- Ten themes and six accent colors, previewed as you move over them. They color Claude Code and
-  shells too.
+- Twenty themes, five of them gradients, and six accent colors, previewed as you move over them.
+  They color Claude Code and shells too.
 - Live market quotes: stock indices, the US 10-year yield, gold, oil, crypto and currencies. A click lists them
   all, with tabs for their change over the last hour to the last ten years and a chart of the one under the
   mouse, and they turn off from there.

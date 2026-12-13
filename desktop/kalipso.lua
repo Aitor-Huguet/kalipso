@@ -7,24 +7,110 @@ local config = dofile(wezterm.config_dir .. '/base.lua')
 config.font_dirs = { 'fonts' } -- Relative to this file.
 config.check_for_updates = false -- It would point at WezTerm's releases, not Kalipso's.
 config.default_prog = nil -- The login shell. /bin/bash isn't everywhere.
--- kalipso-cli's footer is its last row: no padding under it, only what's left of a row.
-if config.window_padding then
-  config.window_padding.bottom = 0
-end
+-- The padding around kalipso-cli is worked out from the window's size, see `fit`.
 -- Lets kalipso-cli tell Shift+Enter from Enter, for new lines in Claude. Only programs that ask get it.
 config.enable_kitty_keyboard = true
 
 -- kalipso-cli asks the window for things through user variables:
 --   KALIPSO_OPACITY  the window's opacity in percent, from the Layout popover.
---   KALIPSO_THEME    which of base.lua's themes kalipso-cli wears, 0 for none, for the window's
---                    other panes, its splits, to wear it too.
+--   KALIPSO_THEME    the theme kalipso-cli wears, for the window's other panes, its splits, to
+--                    wear it too: the number of one of base.lua's, 0 for none, or else its
+--                    colors, background, foreground and cursor, then a gradient's from the top.
 --   KALIPSO_DO       `split Up|Down|Left|Right`, `tab`, `window`, `next` or `previous`, then a
 --                    count, so asking the same again is still a change.
 --   KALIPSO_EDGE     `first` or `last` when Alt+← or Alt+→ would walk out of its tabs.
 -- Opacity and theme are also read on each status update: one set as the window opens comes
 -- before it listens.
 local themes = {} -- The theme each window was given last, to give it only once.
+
+local shared = config.colors or {} -- base.lua's first theme, whose ANSI colors every theme has.
+-- `part` of color `b` mixed into color `a`, both as #RRGGBB.
+local function mix(a, b, part)
+  local out = '#'
+  for i = 2, 6, 2 do
+    local x, y = tonumber(a:sub(i, i + 1), 16), tonumber(b:sub(i, i + 1), 16)
+    out = out .. string.format('%02X', math.floor(x + (y - x) * part + 0.5))
+  end
+  return out
+end
+-- A theme base.lua hasn't got, from KALIPSO_THEME's colors, as base.lua makes its own, and its
+-- gradient if it has one. Nil for a number.
+local function theme_of(spec)
+  local c = {}
+  for hex in spec:gmatch '#%x%x%x%x%x%x' do
+    c[#c + 1] = hex
+  end
+  if #c < 3 then
+    return nil
+  end
+  local background, foreground, cursor = c[1], c[2], c[3]
+  local selection = mix(background, cursor, 0.3)
+  local gradient = #c > 3 and { orientation = 'Vertical', colors = { table.unpack(c, 4) } } or nil
+  return {
+    background = background,
+    foreground = foreground,
+    cursor_bg = cursor,
+    cursor_fg = background,
+    cursor_border = cursor,
+    selection_bg = selection,
+    selection_fg = '#FFFFFF',
+    split = cursor,
+    ansi = shared.ansi,
+    brights = shared.brights,
+    tab_bar = {
+      background = background,
+      active_tab = { bg_color = selection, fg_color = foreground, intensity = 'Bold' },
+      inactive_tab = { bg_color = background, fg_color = '#888888' },
+      inactive_tab_hover = { bg_color = selection, fg_color = foreground },
+      new_tab = { bg_color = background, fg_color = foreground },
+    },
+  }, gradient
+end
+
+-- base.lua's themes have no gradient: one picked, from kalipso-cli or Alt+1…0, takes it away.
+for i = 1, 10 do
+  wezterm.on('trigger-theme-' .. i, function(window)
+    local overrides = window:get_config_overrides() or {}
+    if overrides.window_background_gradient then
+      overrides.window_background_gradient = nil
+      window:set_config_overrides(overrides)
+    end
+  end)
+end
+
+-- The window holds whole rows, so what's left of them is the margin over kalipso-cli's top
+-- borders and under its footer. It's split evenly between the two, and is at least `least`
+-- pixels on each: as many rows as fit with that, and a little room at both edges. A fixed padding
+-- would put the leftover under the footer. The tab bar is a row high, so it changes nothing.
+-- The sides get as many columns as leave them closest to that margin, also split evenly.
+local least = 4
+local function fit(window, pane)
+  local dims = pane:get_dimensions()
+  if not config.window_padding or dims.viewport_rows == 0 or dims.cols == 0 then
+    return
+  end
+  local size = window:get_dimensions()
+  local row = dims.pixel_height / dims.viewport_rows
+  local spare = math.floor((size.pixel_height - 2 * least) % row) + 2 * least
+  local top, bottom = spare // 2, spare - spare // 2
+  local column = dims.pixel_width / dims.cols
+  local columns = math.floor((size.pixel_width - 2 * top) / column + 0.5)
+  spare = math.floor(size.pixel_width - columns * column)
+  if spare < 2 * least then
+    spare = math.floor(spare + column)
+  end
+  local left, right = spare // 2, spare - spare // 2
+  local overrides = window:get_config_overrides() or {}
+  local now = overrides.window_padding or {}
+  if now.top ~= top or now.bottom ~= bottom or now.left ~= left or now.right ~= right then
+    overrides.window_padding = { left = left, right = right, top = top, bottom = bottom }
+    window:set_config_overrides(overrides)
+  end
+end
+wezterm.on('window-resized', fit)
+
 local function follow(window, pane)
+  fit(window, pane) -- Also when the font's size changes, which isn't a resize.
   local vars = pane:get_user_vars()
   local overrides = window:get_config_overrides() or {}
   local percent = tonumber(vars.KALIPSO_OPACITY)
@@ -35,8 +121,10 @@ local function follow(window, pane)
   local theme, id = vars.KALIPSO_THEME, window:window_id()
   if theme and themes[id] ~= theme then
     themes[id] = theme
-    if theme == '0' then
-      overrides.colors = nil
+    local colors, gradient = theme_of(theme)
+    if colors or theme == '0' then
+      overrides.colors = colors
+      overrides.window_background_gradient = gradient
       window:set_config_overrides(overrides)
     else
       wezterm.emit('trigger-theme-' .. theme, window, pane) -- base.lua's Alt+1…0.
@@ -126,6 +214,35 @@ if unix then
       return false
     end
   end)
+end
+
+if wezterm.target_triple:find 'linux' then
+  -- AltGr+←/→ switch project tabs too. WezTerm hides AltGr from bindings and programs, so
+  -- AltGr+← comes as a plain ←, but its press can be bound: it readies ← and → for one switch,
+  -- for a moment. Any other key goes on as usual, as AltGr+2's @ does. Where Right Alt is a
+  -- plain Alt, as in US layouts, its ← comes with Alt and goes on to the Alt+← above.
+  -- AltGr tapped, then 1…9 goes to that tab: held, AltGr turns the digits into | @ # and the
+  -- like, which still type.
+  -- ponytail: WezTerm never reports AltGr's release, so AltGr tapped alone and then ← within the
+  -- timeout switches too.
+  table.insert(config.keys, {
+    key = 'phys:RightAlt',
+    action = act.ActivateKeyTable {
+      name = 'altgr',
+      one_shot = true,
+      until_unknown = true,
+      replace_current = true, -- AltGr pressed twice readies one switch, not two.
+      timeout_milliseconds = 1500,
+    },
+  })
+  config.key_tables = config.key_tables or {}
+  config.key_tables.altgr = {
+    { key = 'LeftArrow', action = act.ActivateTabRelative(-1) },
+    { key = 'RightArrow', action = act.ActivateTabRelative(1) },
+  }
+  for number = 1, 9 do
+    table.insert(config.key_tables.altgr, { key = tostring(number), action = act.ActivateTab(number - 1) })
+  end
 end
 
 if wezterm.target_triple:find 'windows' then

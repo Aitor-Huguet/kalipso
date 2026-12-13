@@ -15,6 +15,7 @@ mod media;
 mod modal;
 mod search;
 mod session;
+mod shell;
 mod skills;
 mod stats;
 mod tasks;

@@ -985,7 +985,7 @@ impl FileTree {
     pub fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         self.area = area;
         if self.rows.is_empty() {
-            let text = Paragraph::new("Empty folder.").style(Style::new().fg(Color::DarkGray));
+            let text = Paragraph::new("Empty folder.").style(Style::new().fg(crate::theme::MUTED));
             return frame.render_widget(text, area);
         }
         let height = area.height as usize;
@@ -1166,7 +1166,7 @@ impl List {
     pub fn draw(&mut self, frame: &mut Frame, area: Rect, focused: bool, empty: &str) {
         self.area = area;
         if self.rows.is_empty() {
-            let text = Paragraph::new(empty).style(Style::new().fg(Color::DarkGray));
+            let text = Paragraph::new(empty).style(Style::new().fg(crate::theme::MUTED));
             frame.render_widget(text, area);
             return;
         }
