@@ -295,6 +295,16 @@ fn is_branch(name: &str) -> Result<(), String> {
     }
 }
 
+/// Clones `url` into `dir`'s folder `name`. A repository that asks for a password fails at once.
+pub fn clone(dir: &Path, url: &str, name: &str) -> Result<String, String> {
+    git(dir, &["clone", "--", url, name], None)
+}
+
+/// Makes `dir` a repository, for a new project.
+pub fn init(dir: &Path) -> Result<String, String> {
+    git(dir, &["init", "-q"], None)
+}
+
 /// Checks out `target`: a local branch, `remote/branch (track)` for a new local branch that
 /// follows a remote one, or `hash (detached)` for the commit on no branch.
 pub fn switch(root: &Path, target: &str) -> Result<String, String> {

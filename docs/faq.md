@@ -14,7 +14,20 @@ Twelve agents' own CLIs, unmodified: Claude Code, Codex, Antigravity CLI, OpenCo
 Aider, Qwen Code, Cursor CLI, Amp, Crush, Goose and Droid, plus plain terminals. Alt+T opens a tab and
 asks which to run, and a missing one offers its official installer. Run as many sessions as you like,
 side by side, two of the same agent included. See
-[Terminal pane: agents and shells](cli.md#terminal-pane-agents-and-shells).
+[Coding agents](agents.md).
+
+## Which keys does Kalipso take from my agents?
+
+Only a few, so each agent keeps its own: the Alt keys in [Global keys](cli.md#global-keys), Ctrl+Q
+and F1, plus Shift+←/→ to switch tabs and Alt+S for scroll mode. Everything else, Ctrl+P and Ctrl+B
+included, goes to the agent. Alt+T opens a Kalipso tab, so it doesn't toggle Claude Code's
+thinking. See [Keys in the Terminal pane](agents.md#keys-in-the-terminal-pane).
+
+## Can I start an agent by hand in a terminal tab?
+
+Yes. A terminal tab is your own shell in the project folder, and Claude Code started there still
+connects to the editor as its IDE. Tabs opened with Alt+T, though, are the ones Kalipso reopens with
+their sessions.
 
 ## Do I need Claude Code?
 
@@ -77,8 +90,21 @@ conversation intact. The version button at the right end of the footer turns the
 
 ## Where are my settings?
 
-kalipso-cli keeps them in `~/.config/kalipso`. Claude Code and the other agents keep their own, such
-as `~/.claude`.
+kalipso-cli keeps them in `~/.config/kalipso` (or `$XDG_CONFIG_HOME/kalipso`), with each project's
+open files and tabs in its `sessions` folder. Claude Code and the other agents keep their own, such
+as `~/.claude`. Delete `config.json` there to reset everything. See
+[Settings and files](configuration.md).
+
+## Does Kalipso change my agents' settings?
+
+Only when you turn a skill on or off in the **Skills** popover, which edits that agent's own
+settings file as its own menu would. See [Skills](agents.md#skills).
+
+## Why does Ctrl+Q ask every time?
+
+Quitting stops every Terminal pane tab, and Kalipso can't tell whether an agent is in the middle of
+a task, so it asks whenever a tab is open or a file is unsaved. `y` quits. The tabs come back, with
+their sessions, when Kalipso reopens in the folder.
 
 ## How do I uninstall it?
 
