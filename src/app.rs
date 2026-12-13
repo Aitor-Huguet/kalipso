@@ -2807,7 +2807,7 @@ impl App {
     }
 
     fn draw_left(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
-        let (tabs, hits) = tab_line(&LEFT_TABS.map(str::to_owned), self.left, area);
+        let (tabs, hits) = tab_line(&LEFT_TABS.map(str::to_owned), &[], self.left, area);
         self.left_tabs = hits;
         let tab_row = Rect {
             height: area.height.min(1),

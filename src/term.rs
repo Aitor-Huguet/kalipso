@@ -1022,7 +1022,7 @@ impl Terminals {
         let titles: Vec<String> = (self.tabs.iter().enumerate())
             .map(|(index, tab)| tab.title(index + 1))
             .collect();
-        let (tabs, hits) = tab_line(&titles, self.active, area);
+        let (tabs, hits) = tab_line(&titles, &[], self.active, area);
         self.hits = hits;
         frame.render_widget(Paragraph::new(tabs), Rect { height: 1, ..area });
 
