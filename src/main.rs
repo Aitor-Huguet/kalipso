@@ -47,11 +47,13 @@ use welcome::Choice;
 /// Tells terminals that support it (WezTerm) that Kalipso is running, so a config can
 /// pass Alt+arrows and Alt+1-4 through to us. The value is base64 for "1". See README.
 const USER_VAR_SET: &str = "\x1b]1337;SetUserVar=KALIPSO=MQ==\x07";
-/// Also clears what the Kalipso window's tab record reads, see `desktop/kalipso.lua`.
+/// Also clears what the Kalipso window's tab record reads, see `desktop/kalipso.lua`, and what
+/// its agents were doing, for the project's tab.
 const USER_VAR_CLEAR: &str = concat!(
     "\x1b]1337;SetUserVar=KALIPSO=\x07",
     "\x1b]1337;SetUserVar=KALIPSO_ROOT=\x07",
     "\x1b]1337;SetUserVar=KALIPSO_UNSAVED=\x07",
+    "\x1b]1337;SetUserVar=KALIPSO_AGENTS=\x07",
 );
 /// Saves the terminal's title, and puts it back, where the terminal keeps a stack of them.
 const TITLE_PUSH: &str = "\x1b[22;0t";

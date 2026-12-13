@@ -1097,6 +1097,43 @@ fn tab_line_puts_a_mark_after_its_title() {
     );
 }
 
+#[test]
+fn the_window_hears_what_the_agents_are_doing() {
+    let mut app = test_app();
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    let id = match &app.claude.tabs[0] {
+        term::Tab::Run(term) => term.id(),
+        term::Tab::Menu { .. } => unreachable!(),
+    };
+    let report = |state: &str| Event::PtyOutput {
+        id,
+        bytes: format!("\x1b]7501;state={state}\x07").into_bytes(),
+    };
+    app.handle(report("blocked"));
+    assert!(
+        !app.to_terminal.contains("KALIPSO_AGENTS"),
+        "only to the Kalipso window"
+    );
+
+    app.in_window = true;
+    app.handle(Event::Tick);
+    assert!(
+        app.to_terminal
+            .contains(&theme::user_var("KALIPSO_AGENTS", "1 0 0 0"))
+    );
+    app.to_terminal.clear();
+    app.handle(Event::Tick);
+    assert!(
+        !app.to_terminal.contains("KALIPSO_AGENTS"),
+        "only when it changes"
+    );
+    app.handle(report("done"));
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_AGENTS", "0 0 1 0")
+    );
+}
+
 fn alt(code: KeyCode) -> Event {
     Event::Input(TermEvent::Key(KeyEvent::new(code, KeyModifiers::ALT)))
 }
