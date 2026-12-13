@@ -243,3 +243,15 @@ fn history_actions_tag_revert_reset_branch_and_switch() {
     assert!(switch(&dir, "--orphan").is_err());
     assert!(switch(&dir, "HEAD@{1} (detached)").is_err());
 }
+
+#[test]
+fn a_huge_diff_is_cut_between_characters_and_says_so() {
+    assert_eq!(cut("small\n".to_owned()), "small\n");
+    // Two-byte characters after one byte, so MAX_DIFF falls inside one.
+    let text = format!("a{}", "é".repeat(MAX_DIFF));
+    let cut = cut(text);
+    let (kept, note) = cut.split_once('\n').unwrap();
+    assert_eq!(kept.len(), MAX_DIFF - 1);
+    assert!(kept.ends_with('é'));
+    assert!(note.starts_with("[The rest of the diff is cut."), "{note}");
+}

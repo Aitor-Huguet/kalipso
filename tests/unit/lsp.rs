@@ -158,3 +158,17 @@ fn server_lookup_goes_by_extension() {
     assert!(server_names_for(Path::new("a.txt")).is_empty());
     assert!(server_names_for(Path::new("Makefile")).is_empty());
 }
+
+#[test]
+fn the_language_servers_page_names_every_server_and_its_files() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/docs/language-servers.md");
+    let page = fs::read_to_string(path).unwrap();
+    for spec in &SERVERS {
+        let program = format!("`{}`", spec.command[0]);
+        assert!(page.contains(&program), "{path} lacks {program}");
+        for (extension, _) in spec.languages {
+            let files = format!("`.{extension}`");
+            assert!(page.contains(&files), "{path} lacks {files}");
+        }
+    }
+}
