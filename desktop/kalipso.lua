@@ -270,12 +270,24 @@ local function walk(side)
     end
   end)
 end
+-- Alt+R names the tab as base.lua's does, but an empty name gives it back the project's. Ctrl+C
+-- leaves it as it was: the prompt takes Esc as a key, not as cancel.
+local rename = act.PromptInputLine {
+  description = 'Rename tab (empty for its own name, Ctrl+C to cancel)',
+  action = wezterm.action_callback(function(window, _, line)
+    if line then
+      window:active_tab():set_title(line)
+    end
+  end),
+}
 for _, key in ipairs(config.keys) do
   local side = key.mods == 'ALT' and key.key:match '^(%a+)Arrow$'
   if side == 'Left' or side == 'Right' then
     key.action = walk(side)
   elseif side then
     key.action = act.ActivatePaneDirection(side)
+  elseif key.mods == 'ALT' and key.key == 'r' then
+    key.action = rename
   end
 end
 -- What the project's agents are doing, from KALIPSO_AGENTS, which counts its Terminal tabs that
@@ -309,12 +321,14 @@ local function agents(value)
 end
 
 -- A tab with kalipso-cli in it is named after its project, which kalipso-cli makes its title,
--- even while a split beside it has the focus, and shows what its agents are doing.
+-- even while a split beside it has the focus, and shows what its agents are doing. A name given
+-- with Alt+R goes before the project's.
 wezterm.on('format-tab-title', function(tab, _, _, _, _, max_width)
   for _, pane in ipairs(tab.panes) do
     if pane.user_vars.KALIPSO == '1' then
       local marks, width = agents(pane.user_vars.KALIPSO_AGENTS)
-      local title = string.format(' %d: %s ', tab.tab_index + 1, pane.title)
+      local name = tab.tab_title ~= '' and tab.tab_title or pane.title
+      local title = string.format(' %d: %s ', tab.tab_index + 1, name)
       table.insert(marks, 1, { Text = wezterm.truncate_right(title, math.max(max_width - width, 1)) })
       return marks
     end

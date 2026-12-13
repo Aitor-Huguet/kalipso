@@ -108,6 +108,7 @@ Alt+5 to Alt+0 still switch themes there. kalipso-cli's own keys are in
 | Ctrl+Shift+1 … 9 | Project tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard |
 | Alt+5 … Alt+0 | The window's themes 5 to 10 |
 | Alt+Enter | Full screen, and again back to the small window Kalipso opens as. Also in F1 and the **Layout** popover |
+| Alt+R | Name the tab, in place of its project; an empty name gives it back. Its number and its agents' marks stay |
 
 ## What's been tried
 
