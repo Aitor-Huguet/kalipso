@@ -1,0 +1,10 @@
+{
+  "duration": 96.1,
+  "chapters": {
+    "ask-about-a-selection": 0.1,
+    "have-claude-edit-it": 21.5,
+    "fix-a-problem": 29.6,
+    "carry-on-in-a-session": 58.8,
+    "turn-on-suggestions": 78.4
+  }
+}

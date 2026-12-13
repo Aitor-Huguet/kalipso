@@ -182,3 +182,25 @@ npm run deploy  # build for kalipso.sh and upload it to Cloudflare
 
 It needs Node 24, and no framework. Tutorials' ```` ```keys ```` blocks list the keys to press, one
 per line: the keys, two spaces, then what they do. `"text"` in place of keys is something to type.
+
+### Tutorial videos
+
+Each tutorial's video in `site/videos/` is recorded from the real Kalipso window by `site/record.ts`,
+which presses the keys of the scene with the tutorial's name in `site/scenes.ts`. It runs the window on
+a hidden X screen, so it needs Linux with Kalipso installed, `Xvfb`, `xdotool`, `ffmpeg` (with libass)
+and the Fira Code font. Claude Code is the real one, with a sandboxed home and a dummy key: a small
+server stands in for the Claude API and answers with the scene's scripted replies.
+
+It uses the installed Kalipso desktop app and the `kalipso-cli` on PATH; `KALIPSO_LIB` and
+`KALIPSO_CLI` point it at others, such as a fresh `target/release/kalipso-cli`.
+
+```sh
+cd site
+node record.ts                  # every video
+node record.ts git-flow agents  # some of them
+HOLD=1 node record.ts agents    # set the scene up, then leave the window for xdotool to drive
+```
+
+A scene marks where each part starts with the id of a heading in its tutorial, and the recording
+stops if the id isn't there. `build.ts` turns those marks into the chapter buttons under the video and
+the ▶ next to each heading. Record again after a change to the screens a video shows.

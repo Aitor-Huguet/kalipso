@@ -11,5 +11,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["build.ts", "src/*.ts"]
+  "include": ["build.ts", "record.ts", "scenes.ts", "worker.ts", "src/*.ts"]
 }
