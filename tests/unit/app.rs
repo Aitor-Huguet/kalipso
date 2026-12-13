@@ -887,10 +887,11 @@ fn the_footer_shows_the_project_and_the_theme_popover_tries_colors_out() {
     screen_text(&mut app);
     assert_eq!(app.modal_area.bottom(), theme.1, "right above its button");
 
-    // It starts on the terminal's own colors. Moving tries the next theme out, and Esc
-    // puts the saved colors back.
+    // It starts on the terminal's own colors. Moving tries the next theme out, the last one
+    // above it, and Esc puts the saved colors back.
     press(&mut app, KeyCode::Up, KeyModifiers::NONE);
-    assert_eq!(app.to_terminal, theme::sequence("Neon Pastel").unwrap());
+    let last = theme::THEMES[theme::THEMES.len() - 1].0;
+    assert_eq!(app.to_terminal, theme::sequence(last).unwrap());
     assert!(app.themed);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     assert!(app.modal.is_none());
