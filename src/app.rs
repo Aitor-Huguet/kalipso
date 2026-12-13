@@ -2973,6 +2973,7 @@ impl App {
                 // The quotes that don't fit take turns.
                 self.needs_draw |= !self.quotes.is_empty() && self.ticks.is_multiple_of(QUOTE_TURN);
                 self.expire_message();
+                self.needs_draw |= self.claude.tick(Instant::now());
                 // The popover counts the seconds Claude takes.
                 self.needs_draw |= self.ask.as_ref().is_some_and(|ask| ask.busy.is_some());
             }
