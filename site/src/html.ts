@@ -200,11 +200,12 @@ function footerButton(b: Facts['footer'][number]) {
  * it has one, or else open the docs that explain the row.
  */
 function popovers(f: Facts, root: string, docs: boolean) {
-  const row = (name: string, keys: string, attrs: string, on = false) =>
-    `<button class="row${on ? ' on' : ''}" role="menuitemcheckbox" aria-checked="${on}"${attrs}><i>✓</i><span>${esc(name)}</span>${keys ? `<em>${esc(keys)}</em>` : ''}</button>`;
+  /** A row: a command, or with `on` a setting, which a screen reader hears as checked or not, and with `radio` one of a set. */
+  const row = (name: string, keys: string, attrs: string, on?: boolean, radio = false) =>
+    `<button class="row${on ? ' on' : ''}" role="${on === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}"${on === undefined ? '' : ` aria-checked="${on}"`}${attrs}><i aria-hidden="true">✓</i><span>${esc(name)}</span>${keys ? `<em>${esc(keys)}</em>` : ''}</button>`;
   const go = (href: string) => ` data-go="${href.startsWith('http') ? href : root + href}"`;
   const pop = (id: string, title: string, rows: string[]) =>
-    `<div class="pop" id="pop-${id}" role="menu" aria-label="${esc(title)}" hidden><b class="ptitle">${esc(title)}</b><div class="scroll">${rows.join('')}</div><b class="pfilter" hidden></b></div>`;
+    `<div class="pop" id="pop-${id}" role="menu" aria-label="${esc(title)}" hidden><b class="ptitle" aria-hidden="true">${esc(title)}</b><div class="scroll">${rows.join('')}</div><b class="pfilter" hidden></b></div>`;
   const keysOf = (name: string) => f.commands.find((c) => c.name === name)?.keys ?? '';
   /** A row for one of kalipso-cli's commands, which must still exist. */
   const command = (name: string, attrs: string) => {
@@ -229,9 +230,9 @@ function popovers(f: Facts, root: string, docs: boolean) {
     ]),
     claude: pop('claude', 'Claude: model and effort are for new tabs', [
       ...f.commands.filter((c) => c.place === 'Pane(Focus::Claude)').map((c) => row(c.name, c.keys, go('docs/agents/#opening-a-session'))),
-      ...f.models.map((m) => row(`Model: ${m}`, '', go('docs/agents/#models'), m === f.model)),
-      ...f.efforts.map((e) => row(`Effort: ${e}`, '', go('docs/agents/#models'), e === f.effort)),
-      row(t.AI_COMPLETE, '', go('docs/editor/#suggestions-as-you-type')),
+      ...f.models.map((m) => row(`Model: ${m}`, '', go('docs/agents/#models'), m === f.model, true)),
+      ...f.efforts.map((e) => row(`Effort: ${e}`, '', go('docs/agents/#models'), e === f.effort, true)),
+      row(t.AI_COMPLETE, '', go('docs/editor/#suggestions-as-you-type'), false),
     ]),
     skills: pop(
       'skills',
@@ -246,17 +247,17 @@ function popovers(f: Facts, root: string, docs: boolean) {
     layout: pop('layout', 'Layout', [
       row('Next tab, on into the next pane', keysOf('Next tab, on into the next pane'), here('next')),
       row('Previous tab, back into the previous pane', keysOf('Previous tab, back into the previous pane'), here('prev')),
-      row(t.ZOOM, keysOf(t.ZOOM), here('zoom', 'zoom')),
-      row(t.SHOW_FILES, 'Ctrl+B', here('files', 'files')),
-      row(t.SHOW_TERMINAL, '', here('term', 'term')),
-      ...f.layouts.map((l, i) => row(l.name, '', docs ? ` data-layout="${i}" data-files="${l.files}" data-term="${l.term}" data-check="layout"` : go('docs/cli/#layout'))),
+      row(t.ZOOM, keysOf(t.ZOOM), here('zoom', 'zoom'), false),
+      row(t.SHOW_FILES, 'Ctrl+B', here('files', 'files'), true),
+      row(t.SHOW_TERMINAL, '', here('term', 'term'), true),
+      ...f.layouts.map((l, i) => row(l.name, '', docs ? ` data-layout="${i}" data-files="${l.files}" data-term="${l.term}" data-check="layout"` : go('docs/cli/#layout'), i === 0, true)),
       row(t.SHOW_HIDDEN, '', go('docs/files/#what-the-tree-shows'), true),
       row(t.SHOW_QUOTES, '', go('privacy/'), true),
     ]),
     theme: pop('theme', 'Theme and accent color', [
-      ...f.themes.map((th) => row(`Theme: ${th.name}`, '', ` data-theme="${esc(th.name)}" data-bg="${th.bg}" data-fg="${th.fg}" data-cursor="${th.accent}"`)),
+      ...f.themes.map((th) => row(`Theme: ${th.name}`, '', ` data-theme="${esc(th.name)}" data-bg="${th.bg}" data-fg="${th.fg}" data-cursor="${th.accent}"`, false, true)),
       ...[{ name: 'Cursor', color: '' }, ...f.accents].map((a) =>
-        row(`Accent: ${a.name === 'Cursor' ? 'the theme’s cursor' : a.name}`, '', ` data-accent="${a.name}" data-color="${a.color}"`),
+        row(`Accent: ${a.name === 'Cursor' ? 'the theme’s cursor' : a.name}`, '', ` data-accent="${a.name}" data-color="${a.color}"`, false, true),
       ),
     ]),
     stats: pop(

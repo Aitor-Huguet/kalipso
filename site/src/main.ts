@@ -77,6 +77,7 @@ function paint(n: Names, keep: boolean) {
   }
   for (const r of $$('[data-theme]')) r.classList.toggle('on', r.dataset.theme === names.theme);
   for (const r of accentRows) r.classList.toggle('on', r.dataset.accent === names.accent);
+  for (const r of [...themeRows, ...accentRows]) r.setAttribute('aria-checked', String(r.classList.contains('on')));
   document.dispatchEvent(new CustomEvent('kalipso:theme'));
 }
 paint(names, false);
