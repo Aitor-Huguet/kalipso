@@ -46,6 +46,8 @@ In the Terminal pane these go to the tab's program.
 | `y` / `n` | Answer a question such as "Quit?" (Esc is no) |
 | Tab | In the Skills popover, turn the skill on or off. In the welcome, complete a folder's path |
 
+A row that runs a command shows its keys at the end, as a keycap, in the popovers and in F1's list.
+
 ## Files tab
 
 | Key | Action |

@@ -2757,8 +2757,15 @@ fn a_right_click_opens_the_files_menu_whose_rows_act_on_that_row() {
     let by_click = Some(Rect::new(at.0, at.1, 1, 1));
     assert!(matches!(&app.modal, Some(Modal::Pick { anchor, .. }) if *anchor == by_click));
     let menu = screen_text(&mut app);
-    let row = |name| file_menu_row(commands::named(name).unwrap());
-    assert!(menu.contains(&row("Files: move to the Trash")) && menu.contains("old.txt"));
+    // A row's label, as its menu shows it. Its keys are a keycap at the end of its row.
+    let row = |name| {
+        let row = file_menu_row(commands::named(name).unwrap());
+        commands::split_row(&row).unwrap().0.to_owned()
+    };
+    let trash = (screen_rows(&mut app).into_iter())
+        .find(|line| line.contains(&row("Files: move to the Trash")));
+    assert!(trash.is_some_and(|line| line.contains(" Delete ")));
+    assert!(menu.contains("old.txt"));
     type_text(&mut app, "rename");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(matches!(&app.modal, Some(Modal::Input { title, .. }) if title == "Rename old.txt to"));
@@ -3312,4 +3319,14 @@ fn a_double_click_renames_a_tab_and_a_tab_dropped_on_another_takes_its_place() {
         Some("terminal"),
         "back to its own"
     );
+}
+
+/// The screen's rows, as `screen_text` draws them.
+fn screen_rows(app: &mut App) -> Vec<String> {
+    let mut terminal = Terminal::new(TestBackend::new(140, 40)).unwrap();
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..40)
+        .map(|row| (0..140).map(|col| buffer[(col, row)].symbol()).collect())
+        .collect()
 }

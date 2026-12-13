@@ -57,7 +57,7 @@ The project's name sits in the middle of the editor's top border.
 Below the panes is a one-row footer of buttons: **Find** and **Search** run their command, and those
 with a ▴ open a popover above them with that button's commands and settings. Arrows, Enter or a click
 pick a row, and Esc or a click outside closes it. A setting stays open so you can try another; a ✓
-marks the current one.
+marks the current one. A row that runs a command shows its keys at the end, as a keycap.
 
 - **Project**: switch projects and make new ones. "Switch from a shell" opens a real shell in
   the project: `cd` anywhere (`cd ../other`, `cd ~/code/app`), then Ctrl+O, or a click on the

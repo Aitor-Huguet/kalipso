@@ -335,10 +335,9 @@ fn file_menu_row(command: &Command) -> String {
     let name = command.name.trim_start_matches("Files: ");
     let mut letters = name.chars();
     let first = letters.next().map(|c| c.to_uppercase().collect::<String>());
-    format!(
-        "{:<38}{}",
-        first.unwrap_or_default() + letters.as_str(),
-        command.keys
+    commands::row(
+        &(first.unwrap_or_default() + letters.as_str()),
+        command.keys,
     )
 }
 
@@ -824,7 +823,7 @@ impl App {
                     .map(Command::item)
                     .collect();
                 // A setting rather than Ctrl+B's command, which would move the focus first.
-                items.push(format!("{SHOW_FILES:<46}Ctrl+B"));
+                items.push(commands::row(SHOW_FILES, "Ctrl+B"));
                 items.push(SHOW_TERMINAL.to_owned());
                 items.extend(LAYOUTS.map(|(name, ..)| name.to_owned()));
                 if self.in_window {
@@ -883,7 +882,7 @@ impl App {
                 let items = (hidden.iter())
                     .map(|(title, _)| {
                         let (key, label) = title.split_once(' ').unwrap_or((title, ""));
-                        format!("{label:<16}{key}")
+                        commands::row(label, key)
                     })
                     .collect();
                 (format!("More in {}", LEFT_TABS[self.left]), items)
