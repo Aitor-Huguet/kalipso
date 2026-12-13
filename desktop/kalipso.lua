@@ -7,11 +7,7 @@ local config = dofile(wezterm.config_dir .. '/base.lua')
 config.font_dirs = { 'fonts' } -- Relative to this file.
 config.check_for_updates = false -- It would point at WezTerm's releases, not Kalipso's.
 config.default_prog = nil -- The login shell. /bin/bash isn't everywhere.
--- kalipso-cli's footer is its last row: no padding under it. What's left of a row goes on top
--- when it can, see `fit`.
-if config.window_padding then
-  config.window_padding.bottom = 0
-end
+-- The padding over and under kalipso-cli is worked out from the window's height, see `fit`.
 -- Lets kalipso-cli tell Shift+Enter from Enter, for new lines in Claude. Only programs that ask get it.
 config.enable_kitty_keyboard = true
 
@@ -82,23 +78,25 @@ for i = 1, 10 do
   end)
 end
 
--- The window holds whole rows, and what's left of a row would go under the last one, the footer.
--- As much of it as base.lua's top padding allows goes on top instead, in place of that padding:
--- the panes sit higher, the footer stays on the window's edge, a row more fits when it can, and
--- neither edge ever gets more room than base.lua gives it. The tab bar is a row high, so it
--- changes nothing.
-local most = config.window_padding and config.window_padding.top
+-- The window holds whole rows, so what's left of them is the margin over kalipso-cli's top
+-- borders and under its footer. It's split evenly between the two, and is at least `least`
+-- pixels on each: as many rows as fit with that, and a little room at both edges. A fixed padding
+-- would put the leftover under the footer. The tab bar is a row high, so it changes nothing.
+local least = 4
 local function fit(window, pane)
   local dims = pane:get_dimensions()
-  if not most or dims.viewport_rows == 0 then
+  if not config.window_padding or dims.viewport_rows == 0 then
     return
   end
   local row = dims.pixel_height / dims.viewport_rows
-  local top = math.min(math.floor(window:get_dimensions().pixel_height % row), most)
+  local height = window:get_dimensions().pixel_height
+  local left = math.floor((height - 2 * least) % row) + 2 * least
+  local top, bottom = left // 2, left - left // 2
   local overrides = window:get_config_overrides() or {}
-  if (overrides.window_padding or {}).top ~= top then
+  local now = overrides.window_padding or {}
+  if now.top ~= top or now.bottom ~= bottom then
     local padding = config.window_padding
-    overrides.window_padding = { left = padding.left, right = padding.right, top = top, bottom = 0 }
+    overrides.window_padding = { left = padding.left, right = padding.right, top = top, bottom = bottom }
     window:set_config_overrides(overrides)
   end
 end
