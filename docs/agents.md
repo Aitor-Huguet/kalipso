@@ -46,6 +46,10 @@ pick with ↑/↓ and Enter, or click one, and it starts in that tab. Esc closes
 The first tab of a project runs Claude Code. F1 also has "New terminal tab", "New Claude Code tab"
 and "New Codex tab".
 
+Drag a tab onto another to put it there. A double click names a tab, in place of its program's
+title (`3 server`, say); an empty name gives the title back. The name is saved with the session,
+so it comes back when the project reopens.
+
 ### Installing an agent
 
 If the program isn't installed, its tab shows the agent's official installer and an **Install**

@@ -16,6 +16,9 @@ Ctrl+Z undoes. Each open file is a tab, and Kalipso reopens them at their cursor
 Diffs, commits and Claude's proposed edits open in tabs of their own. A diff or a commit is read-only,
 and each new one replaces the last.
 
+Drag a tab onto another to put it there. A double click on a tab renames its file, and the tab
+follows the rename.
+
 ## Keys
 
 | Key | Action |

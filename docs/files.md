@@ -34,8 +34,10 @@ the pane and shows it again, and Alt+Z gives it the whole screen.
 ## The mouse
 
 As in VS Code, a **right-click** opens a menu with these commands, and the buttons at the top of
-the tab make files and folders, rename and delete. A click opens a file or folds a folder. Ctrl+click
-picks rows, and commands then act on every picked row. Most terminals keep Shift+click for their own
+the tab make files and folders, rename and delete. A click opens a file or folds a folder, and a
+double click on a file renames it. The click leaves the focus in Files, so Ctrl+C then Ctrl+V
+duplicates the file you clicked; click the editor to type in it. Ctrl+click picks rows, and
+commands then act on every picked row. Most terminals keep Shift+click for their own
 text selection, so Shift+↑/↓ is the dependable way to pick a range.
 
 **Drag** rows onto a folder to move them there; Kalipso asks first. Moving the mouse along the
