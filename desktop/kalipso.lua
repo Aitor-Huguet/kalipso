@@ -7,11 +7,10 @@ local config = dofile(wezterm.config_dir .. '/base.lua')
 config.font_dirs = { 'fonts' } -- Relative to this file.
 config.check_for_updates = false -- It would point at WezTerm's releases, not Kalipso's.
 config.default_prog = nil -- The login shell. /bin/bash isn't everywhere.
--- kalipso-cli's footer is its last row: no padding under it, only what's left of a row. Over
--- its panes' top borders, a little, less than base.lua's 20 pixels on each side.
+-- kalipso-cli's footer is its last row: no padding under it. What's left of a row goes on top
+-- when it can, see `fit`.
 if config.window_padding then
   config.window_padding.bottom = 0
-  config.window_padding.top = 8
 end
 -- Lets kalipso-cli tell Shift+Enter from Enter, for new lines in Claude. Only programs that ask get it.
 config.enable_kitty_keyboard = true
@@ -83,7 +82,30 @@ for i = 1, 10 do
   end)
 end
 
+-- The window holds whole rows, and what's left of a row would go under the last one, the footer.
+-- As much of it as base.lua's top padding allows goes on top instead, in place of that padding:
+-- the panes sit higher, the footer stays on the window's edge, a row more fits when it can, and
+-- neither edge ever gets more room than base.lua gives it. The tab bar is a row high, so it
+-- changes nothing.
+local most = config.window_padding and config.window_padding.top
+local function fit(window, pane)
+  local dims = pane:get_dimensions()
+  if not most or dims.viewport_rows == 0 then
+    return
+  end
+  local row = dims.pixel_height / dims.viewport_rows
+  local top = math.min(math.floor(window:get_dimensions().pixel_height % row), most)
+  local overrides = window:get_config_overrides() or {}
+  if (overrides.window_padding or {}).top ~= top then
+    local padding = config.window_padding
+    overrides.window_padding = { left = padding.left, right = padding.right, top = top, bottom = 0 }
+    window:set_config_overrides(overrides)
+  end
+end
+wezterm.on('window-resized', fit)
+
 local function follow(window, pane)
+  fit(window, pane) -- Also when the font's size changes, which isn't a resize.
   local vars = pane:get_user_vars()
   local overrides = window:get_config_overrides() or {}
   local percent = tonumber(vars.KALIPSO_OPACITY)
