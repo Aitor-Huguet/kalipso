@@ -57,7 +57,7 @@ const MOVED: Record<string, string> = {
 const moved = location.pathname.endsWith('/docs/cli/') && MOVED[location.hash.slice(1)];
 if (moved) location.replace(`${ROOT}docs/${moved}`);
 
-// ---- Themes: the ten of src/theme.rs, and an accent ----
+// ---- Themes: those of src/theme.rs, a gradient theme's gradient too, and an accent ----
 
 type Names = { theme: string; accent: string };
 const themeRows = $$('#pop-theme [data-theme]');
@@ -67,7 +67,9 @@ let names: Names = store.get('names', { theme: themeRows[0]?.dataset.theme ?? ''
 function paint(n: Names, keep: boolean) {
   const t = (themeRows.find((r) => r.dataset.theme === n.theme) ?? themeRows[0]).dataset;
   const accent = accentRows.find((r) => r.dataset.accent === n.accent)?.dataset.color || t.cursor!;
-  const vars = { bg: t.bg!, fg: t.fg!, accent, cursor: t.cursor! };
+  // The gradient is drawn behind the page, as the Kalipso window draws it behind the text.
+  const grad = t.grad ? `linear-gradient(${t.grad.split(' ').join(', ')})` : 'none';
+  const vars = { bg: t.bg!, fg: t.fg!, accent, cursor: t.cursor!, grad };
   for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(`--${k}`, v);
   $('meta[name=theme-color]')?.setAttribute('content', vars.bg);
   if (keep) {
@@ -363,7 +365,7 @@ function github<T>(path: string): Promise<T> {
 const release = github<Release>('/releases/latest');
 const ticker = $('#ticker')!;
 const tick = (pairs: [string, string][]) => (ticker.innerHTML = pairs.map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join(''));
-const always: [string, string][] = [['AGENTS', '12'], ['LANGUAGES', '180+'], ['THEMES', '10'], ['LICENSE', 'MIT'], ['BUILT WITH', 'Rust · Ratatui · WezTerm']];
+const always: [string, string][] = [['AGENTS', '12'], ['LANGUAGES', '180+'], ['THEMES', String(themeRows.length)], ['LICENSE', 'MIT'], ['BUILT WITH', 'Rust · Ratatui · WezTerm']];
 tick(always);
 release.then(
   (rel) => {
