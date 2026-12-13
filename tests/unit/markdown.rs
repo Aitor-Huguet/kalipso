@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The lines alone.
+fn render(text: &str, width: u16) -> Vec<Line<'static>> {
+    super::render(text, width).0
+}
+
 fn text(lines: &[Line]) -> Vec<String> {
     (lines.iter())
         .map(|line| {
@@ -81,5 +86,29 @@ fn a_word_longer_than_a_line_is_split() {
     assert_eq!(
         text(&render(&"a".repeat(15), 10)),
         ["a".repeat(10), "a".repeat(5)]
+    );
+}
+
+#[test]
+fn pictures_from_the_project_get_lines_of_their_own_and_web_images_stay_text() {
+    let (lines, images) = super::render(
+        "Hi ![Shot](docs/a.png?raw=1) there\n\n<a href=\"x\"><img src=\"logo.svg\" width=\"72\" alt=\"Logo\"></a>\n\n[![CI](https://x/b.svg)](https://x) <img src=\"/abs.png\" alt=\"Abs\">\n",
+        30,
+    );
+    assert_eq!(
+        text(&lines),
+        ["Hi", "▣ Shot", "there", "", "▣ Logo", "", "▣ CI ▣ Abs"]
+    );
+    let image = |lines, src: &str, width| Image {
+        lines,
+        src: src.to_owned(),
+        width,
+    };
+    assert_eq!(
+        images,
+        [
+            image(1..2, "docs/a.png?raw=1", None),
+            image(4..5, "logo.svg", Some(72)),
+        ]
     );
 }

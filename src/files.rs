@@ -15,6 +15,7 @@ use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
 
 use crate::git::Change;
+use crate::ui::Clicks;
 
 pub const COMPARE_HINTS: &str =
     "Enter show  o open  p cherry-pick  g take file  P pull request  r review  R reload  Esc back";
@@ -76,6 +77,8 @@ pub struct FileTree {
     pub cut: bool,
     /// The row the left button went down on, which a release on it opens.
     pressed: Option<usize>,
+    /// The files clicked, for a double click to rename one.
+    clicks: Clicks<PathBuf>,
     /// While dragging, the folder a release would move the rows into.
     drop: Option<PathBuf>,
     top: usize,
@@ -545,6 +548,7 @@ impl FileTree {
             clip: Vec::new(),
             cut: false,
             pressed: None,
+            clicks: Clicks::default(),
             drop: None,
             top: 0,
             follow: true,
@@ -951,10 +955,13 @@ impl FileTree {
                 }
                 if row == Some(pressed) {
                     self.picked.clear();
+                    let path = self.rows[pressed].path.clone();
                     if self.rows[pressed].is_dir {
                         self.toggle(pressed);
+                    } else if self.clicks.double(path.clone()) {
+                        return FilesCmd::Rename(path);
                     } else {
-                        return FilesCmd::Open(self.rows[pressed].path.clone());
+                        return FilesCmd::Open(path);
                     }
                 }
             }

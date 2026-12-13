@@ -49,7 +49,13 @@ pub fn save(root: &Path, editor: &Editor, terms: &Terminals) -> Value {
         )
         .collect();
     let tabs: Vec<Value> = (tabs.iter())
-        .map(|(kind, session)| json!({"kind": kind.name(), "session": session}))
+        .map(|(kind, session, name)| {
+            let mut tab = json!({"kind": kind.name(), "session": session});
+            if let Some(name) = name {
+                tab["name"] = json!(name);
+            }
+            tab
+        })
         .collect();
     json!({"root": root.to_string_lossy(), "files": files, "file": file, "tabs": tabs, "tab": tab})
 }
@@ -77,7 +83,8 @@ pub fn restore(
     let tabs = (list("tabs").iter())
         .filter_map(|tab| {
             let kind = Kind::all().find(|kind| tab["kind"] == kind.name())?;
-            Some((kind, tab["session"].as_str().map(str::to_owned)))
+            let text = |key: &str| tab[key].as_str().map(str::to_owned);
+            Some((kind, text("session"), text("name")))
         })
         .collect();
     terms.restore(tabs, index("tab"))

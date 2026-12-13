@@ -1,4 +1,4 @@
-//! A whole session: start, the Claude pane's program, quitting, the terminal left behind, and
+//! A whole session: start, the Terminal pane's program, quitting, the terminal left behind, and
 //! reopening.
 
 use std::fs;

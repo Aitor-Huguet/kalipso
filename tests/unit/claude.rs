@@ -281,3 +281,23 @@ fn a_tab_starts_its_conversation_under_its_id_and_resumes_a_saved_one() {
     assert!(is_id(&id) && !is_id("--dangerously-skip-permissions") && !is_id(""));
     fs::remove_dir_all(&claude).unwrap();
 }
+
+#[test]
+fn the_agents_page_names_every_agent_and_its_installer() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/docs/agents.md");
+    // Pipes are escaped in its tables.
+    let page = fs::read_to_string(path).unwrap().replace("\\|", "|");
+    for agent in AGENTS.iter() {
+        let program = format!("`{}", agent.program); // Its arguments may follow.
+        assert!(page.contains(&program), "docs/agents.md lacks {program}");
+        assert!(
+            page.contains(agent.install),
+            "docs/agents.md lacks {}",
+            agent.install
+        );
+    }
+    assert!(
+        page.contains(INSTALL),
+        "docs/agents.md lacks Claude Code's installer"
+    );
+}

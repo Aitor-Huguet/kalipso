@@ -67,6 +67,6 @@ Esc  Put it away. Any other key does too
 The popover and suggestions run `claude -p` with Sonnet 5.5, at low effort, with no tools or project
 settings, and save nothing. Suggestions ask after every pause in your typing, so they use your plan
 the most, and each can take a few seconds. More in
-[Ask Claude in the editor](../cli.md#ask-claude-in-the-editor).
+[Ask Claude in the editor](../editor.md#ask-claude-in-the-editor).
 
 Next: [Find and read](06-find-and-read.md).

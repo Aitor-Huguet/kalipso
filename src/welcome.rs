@@ -31,7 +31,7 @@ use crate::{modal, session, term, theme};
 pub const VAR: &str = "KALIPSO_WELCOME";
 
 /// kalipso.sh's tutorials and docs, and the code: (kind, title, URL).
-pub const LINKS: [(&str, &str, &str); 14] = [
+pub const LINKS: [(&str, &str, &str); 16] = [
     (
         "Tutorial",
         "Your first session",
@@ -69,6 +69,12 @@ pub const LINKS: [(&str, &str, &str); 14] = [
         "https://kalipso.sh/docs/installation/",
     ),
     ("Docs", "Using kalipso-cli", "https://kalipso.sh/docs/cli/"),
+    ("Docs", "Coding agents", "https://kalipso.sh/docs/agents/"),
+    (
+        "Docs",
+        "Keyboard shortcuts",
+        "https://kalipso.sh/docs/keys/",
+    ),
     (
         "Docs",
         "Kalipso desktop",
@@ -148,8 +154,7 @@ pub fn run(terminal: &mut DefaultTerminal, config: &Path) -> io::Result<Option<P
         look += &theme::opacity(percent);
     }
     execute!(io::stdout(), Print(look))?;
-    let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    let home = home.canonicalize().unwrap_or(home);
+    let home = home();
     let mut projects: Vec<_> = (session::recent(config).into_iter())
         .map(|root| (root, "recent"))
         .collect();
@@ -170,13 +175,26 @@ pub fn run(terminal: &mut DefaultTerminal, config: &Path) -> io::Result<Option<P
     }
 }
 
-/// Starts kalipso-cli again in this terminal, on the welcome. Returns only if that fails.
-pub fn reexec() -> io::Error {
+/// Starts kalipso-cli again in this terminal, in `folder`, or else on the welcome. Returns only
+/// if that fails.
+pub fn reexec(folder: Option<&Path>) -> io::Error {
     // By the name it was started with, so PATH finds a newer kalipso-cli if one was installed since.
     let program = env::args_os()
         .next()
         .unwrap_or_else(|| "kalipso-cli".into());
-    Command::new(program).env(VAR, "1").exec()
+    let mut command = Command::new(program);
+    match folder {
+        // Where it works, too: WezTerm opens its splits in the folder of the program running.
+        Some(folder) => command.arg(folder).current_dir(folder),
+        None => command.env(VAR, "1"),
+    };
+    command.exec()
+}
+
+/// The home folder, as `canonicalize` gives it, so the projects' paths start with it.
+pub fn home() -> PathBuf {
+    let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    home.canonicalize().unwrap_or(home)
 }
 
 /// Git repositories in `dir`, down to `depth` folders deep, skipping hidden folders and those
@@ -201,7 +219,7 @@ fn find_repos(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
 }
 
 /// `path` with the home folder as `~`.
-fn tilde(path: &Path, home: &Path) -> String {
+pub fn tilde(path: &Path, home: &Path) -> String {
     match path.strip_prefix(home) {
         Ok(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
         Ok(rest) => format!("~/{}", rest.display()),

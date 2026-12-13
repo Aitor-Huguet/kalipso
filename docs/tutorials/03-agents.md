@@ -55,7 +55,7 @@ Tab  Turn it on or off in the agent's own settings, for its new sessions
 ```
 
 The tabs running an agent are listed first; pick one to send skills there. If no tab runs that agent
-yet, Enter opens one.
+yet, Enter opens one. [Skills](../agents.md#skills) lists the folders each agent reads them from.
 
 ## Give each agent its own branch
 

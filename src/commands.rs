@@ -20,11 +20,15 @@ pub enum Action {
     Keys(&'static [(KeyCode, KeyModifiers)]),
     /// A footer button's popover, which has no key.
     Popover(Popover),
+    /// Asks the Kalipso window to do it, through its `kalipso.lua`: the keys are the window's.
+    Window(&'static str),
 }
 
 /// The footer's popovers: a button's commands and settings, in a list above it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Popover {
+    /// Switching, opening, making and cloning projects, and the project's tasks.
+    Project,
     Keys,
     Claude,
     /// Every coding agent's skills.
@@ -84,13 +88,26 @@ const fn popover(name: &'static str, kind: Popover) -> Command {
     }
 }
 
+const fn window(name: &'static str, keys: &'static str, what: &'static str) -> Command {
+    Command {
+        name,
+        keys,
+        place: Place::Here,
+        action: Action::Window(what),
+    }
+}
+
 use KeyCode::{Char, F};
 use Place::{Here, Left, Pane};
 
 pub const COMMANDS: &[Command] = &[
     keys("Show every command", "F1", Here, &[(F(1), NONE)]),
+    popover(
+        "Project: switch, open, new, clone, run a task",
+        Popover::Project,
+    ),
     popover("Show the keys for the focused pane", Popover::Keys),
-    popover("Claude pane: new tabs, model and effort", Popover::Claude),
+    popover("Claude: new tabs, model and effort", Popover::Claude),
     popover(
         "Skills: every agent's, on or off, into a tab",
         Popover::Skills,
@@ -163,6 +180,30 @@ pub const COMMANDS: &[Command] = &[
         Here,
         &[(Char('o'), ALT)],
     ),
+    window("New project tab: the welcome", "Ctrl+Shift+T", "tab"),
+    window("New window: the welcome", "", "window"),
+    window("Next project tab", "Ctrl+Tab", "next"),
+    window("Previous project tab", "Ctrl+Shift+Tab", "previous"),
+    window("Split: a terminal above", "Alt+Shift+↑", "split Up"),
+    window("Split: a terminal below", "Alt+Shift+↓", "split Down"),
+    window("Split: a terminal on the left", "Alt+Shift+←", "split Left"),
+    window(
+        "Split: a terminal on the right",
+        "Alt+Shift+→",
+        "split Right",
+    ),
+    keys(
+        "First tab, in the Files pane",
+        "Alt+Home",
+        Here,
+        &[(KeyCode::Home, ALT)],
+    ),
+    keys(
+        "Last tab, in the Terminal pane",
+        "Alt+End",
+        Here,
+        &[(KeyCode::End, ALT)],
+    ),
     keys("Quit", "Ctrl+Q", Here, &[(Char('q'), CTRL)]),
     keys(
         "New terminal tab",
@@ -189,13 +230,13 @@ pub const COMMANDS: &[Command] = &[
         &[(Char('t'), ALT)],
     ),
     keys(
-        "Claude pane: scroll back (Esc leaves)",
+        "Terminal pane: scroll back (Esc leaves)",
         "Alt+S",
         Pane(Focus::Claude),
         &[(Char('s'), ALT)],
     ),
     keys(
-        "Claude pane: next tab",
+        "Terminal pane: next tab",
         "Shift+→",
         Pane(Focus::Claude),
         &[(KeyCode::Right, SHIFT)],
@@ -454,11 +495,12 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 /// The footer's buttons, each with the command it runs. Those that open a popover get a ▴.
-pub const FOOTER: [(&str, &str); 9] = [
+pub const FOOTER: [(&str, &str); 10] = [
+    ("Project", "Project: switch, open, new, clone, run a task"),
     ("Keys", "Show the keys for the focused pane"),
     ("Find", "Find a file by name"),
     ("Search", "Search the project's text"),
-    ("Claude", "Claude pane: new tabs, model and effort"),
+    ("Claude", "Claude: new tabs, model and effort"),
     ("Skills", "Skills: every agent's, on or off, into a tab"),
     ("Git", "Git: commit, compare, pull request, review"),
     ("Layout", "Layout: panes, zoom and hidden files"),
