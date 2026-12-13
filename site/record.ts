@@ -162,9 +162,16 @@ export class Kalipso {
   cli(...args: string[]) {
     return run(join(LIB, 'wezterm/usr/bin/wezterm'), ['cli', '--no-auto-start', ...args], { ...this.env, WEZTERM_UNIX_SOCKET: this.sock });
   }
+  /** The pane screen() reads: the first project's, until focus() follows another project tab. */
+  pane = '0';
+  /** The pane the window shows now, which screen() then reads. */
+  focus() {
+    this.pane = String(JSON.parse(this.cli('list-clients', '--format', 'json'))[0].focused_pane_id);
+    return this.pane;
+  }
   /** The window's text, one line per row. */
   screen() {
-    return this.cli('get-text', '--pane-id', '0').split('\n');
+    return this.cli('get-text', '--pane-id', this.pane).split('\n');
   }
   /** The cursor's row and column on the screen. */
   cursor(): { row: number; col: number } {
