@@ -51,6 +51,24 @@ In the Terminal pane these go to the tab's program.
 
 A row that runs a command shows its keys at the end, as a keycap, in the popovers and in F1's list.
 
+## Tab menus
+
+A right-click on a tab opens its menu: an editor tab, a Terminal tab, or a project tab of the
+Kalipso window. The menu acts on the tab clicked, and each row shows the keys that do the same
+from the keyboard:
+
+| Row | Editor and Terminal tabs | Project tabs |
+|---|---|---|
+| New tab | Alt+T | Ctrl+Shift+T |
+| Reopen the tab closed last | Alt+Shift+T | Ctrl+Shift+R |
+| Duplicate | Alt+Shift+D | Ctrl+Shift+D |
+| Rename | Alt+Shift+R | Alt+R |
+| Close | Alt+W | Ctrl+Shift+W |
+
+Drag a tab onto another to put it there, in any of the three rows. A middle click on a project tab
+closes it. More in [Editor](editor.md#tabs), [Coding agents](agents.md#opening-a-session) and
+[Kalipso desktop](desktop.md#the-tab-menu-and-dragging).
+
 ## Files tab
 
 | Key | Action |
@@ -184,6 +202,9 @@ splits and full screen in the **Layout** popover.
 | Alt+Shift+↑ / Alt+Shift+↓ / Alt+Shift+← / Alt+Shift+→ | Split: a terminal above, below, left or right of Kalipso |
 | Alt+↑ / Alt+↓ | The split above or below. Alt+←/→ walk on into the splits beside Kalipso |
 | Ctrl+Shift+T | A new project tab, on the welcome |
+| Ctrl+Shift+R | Reopen the project tab closed last, with its project or in its folder |
+| Ctrl+Shift+D | Duplicate the project tab: the same project again, starting afresh, or a shell in the same folder |
+| Ctrl+Shift+W | Close the project tab. Its kalipso-cli asks first, as Ctrl+Q does, about unsaved files and open Terminal tabs |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (also Ctrl+PgDn / Ctrl+PgUp) |
 | AltGr, then → / ← | Next / previous project tab: tap AltGr (press it and let go), then the arrow. Linux, with a layout that has AltGr |
 | AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |

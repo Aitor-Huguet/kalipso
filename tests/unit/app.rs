@@ -3424,3 +3424,119 @@ fn a_right_click_on_a_terminal_tab_opens_its_menu_and_its_keys_reopen_duplicate_
         matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 3 to"))
     );
 }
+
+#[test]
+fn the_kalipso_window_s_tabs_are_on_the_top_row_with_a_menu_and_move_by_dragging() {
+    use MouseButton::{Left, Middle, Right};
+    use MouseEventKind::{Down, Drag, Up};
+    let mut app = test_app();
+    app.in_window = true;
+    app.window_pane = Some(7);
+    let record = session::window_file(&app.servers.config_path);
+    let write = |tabs: Value| fs::write(&record, json!([{"active": 0, "tabs": tabs}]).to_string());
+    write(json!([
+        {"pane": 3, "root": "/x/tides", "title": "tides", "agents": "1 0 0 0"},
+        {"pane": 7, "root": "/x/harbor", "title": "harbor"},
+        {"pane": 9, "cwd": "/x", "title": "zsh"},
+    ]))
+    .unwrap();
+    app.handle(Event::Tick);
+    let top = screen_rows(&mut app).remove(0);
+    assert!(
+        top.starts_with(" 1: tides ?1  2: harbor  3: zsh  + "),
+        "{top}"
+    );
+    assert!(
+        app.to_terminal
+            .contains(&theme::user_var("KALIPSO_TABS", "1"))
+    );
+
+    app.to_terminal.clear();
+    let zsh = find_on_screen(&mut app, "3: zsh");
+    click(&mut app, zsh);
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_DO", "activate 9 1")
+    );
+    app.to_terminal.clear();
+    mouse(&mut app, Down(Middle), zsh);
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "close 9 2"));
+    app.to_terminal.clear();
+    let plus = app.window_hits.rect(3).unwrap();
+    mouse(&mut app, Down(Left), (plus.x + 1, plus.y));
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "tab 3"));
+
+    // Its menu acts on the tab clicked, not on this one.
+    app.to_terminal.clear();
+    let tides = find_on_screen(&mut app, "1: tides");
+    mouse(&mut app, Down(Right), tides);
+    assert_eq!(popover_open(&app), Some(Popover::ProjectTab));
+    let rows = screen_rows(&mut app);
+    for (label, keys) in [
+        ("New project tab", "Ctrl+Shift+T"),
+        ("Reopen the tab closed last", "Ctrl+Shift+R"),
+        ("Duplicate", "Ctrl+Shift+D"),
+        ("Rename", "Alt+R"),
+        ("Close", "Ctrl+Shift+W"),
+    ] {
+        assert!(shows_row(&rows, label, keys), "{label} {keys}");
+    }
+    type_text(&mut app, "duplicate");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(app.modal.is_none());
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_DO", "duplicate 3 4")
+    );
+
+    // Dragged onto another tab, it takes its place, at once.
+    app.to_terminal.clear();
+    mouse(&mut app, Down(Left), tides);
+    mouse(&mut app, Drag(Left), zsh);
+    assert!(app.selection.is_none(), "dragging a tab selects no text");
+    mouse(&mut app, Up(Left), zsh);
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "move 3 2 5"));
+    let top = screen_rows(&mut app).remove(0);
+    assert!(top.starts_with(" 1: harbor  2: zsh  3: tides ?1 "), "{top}");
+
+    // The window's own Ctrl+Shift+W closes this one, as Ctrl+Q quits.
+    press(
+        &mut app,
+        KeyCode::Char('W'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert!(matches!(&app.modal, Some(Modal::Confirm { title, .. }) if title.ends_with("Quit?")));
+    app.modal = None;
+
+    // Alone in the window, it leaves the tabs to the window's own tab bar.
+    app.to_terminal.clear();
+    write(json!([{"pane": 7, "root": "/x/harbor", "title": "harbor"}])).unwrap();
+    app.handle(Event::Tick);
+    assert!(!screen_text(&mut app).contains("1: harbor"));
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_TABS", ""));
+}
+
+#[test]
+fn a_second_tab_on_a_project_starts_afresh_and_leaves_its_session_to_the_first() {
+    let (mut app, dir) = app_in("fresh");
+    fs::write(dir.join("a.txt"), "a\n").unwrap();
+    app.editor.open(&dir.join("a.txt")).unwrap();
+    app.handle(Event::Tick);
+    let path = session::file(&app.servers.config_path, &app.root);
+    let saved = fs::read(&path).unwrap();
+
+    let (tx, _rx) = mpsc::sync_channel(8);
+    let mut second = App::new(dir.clone(), tx.clone());
+    second.servers = Servers::with_config(dir.clone(), tx, app.servers.config_path.clone());
+    second.fresh = true;
+    second.restore_session();
+    assert!(second.editor.docs.is_empty(), "nothing reopened");
+    fs::write(dir.join("b.txt"), "b\n").unwrap();
+    second.editor.open(&dir.join("b.txt")).unwrap();
+    second.handle(Event::Tick);
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        saved,
+        "the first's session is kept"
+    );
+}

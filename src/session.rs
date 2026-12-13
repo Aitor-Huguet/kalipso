@@ -41,25 +41,80 @@ pub fn recent(config: &Path) -> Vec<PathBuf> {
 
 /// Where the Kalipso window keeps its tabs, next to Kalipso's settings file, `config`. Its
 /// `desktop/kalipso.lua` writes it as they change and reopens them from it. A list of windows,
-/// each `{"active": index, "tabs": [{"pane": id, "root": folder, "unsaved": bool} or
-/// {"pane": id, "cwd": folder}]}`: a project tab or a shell's.
+/// each `{"active": index, "tabs": [{"pane": id, "root": folder, "unsaved": bool, "agents":
+/// "0 1 0 0"} or {"pane": id, "cwd": folder} or {"pane": id, "welcome": true}]}`: a project
+/// tab, a shell's and one on the welcome, each also with the `"title"` its tab shows.
 pub fn window_file(config: &Path) -> PathBuf {
     config.with_file_name("window.json")
+}
+
+/// The Kalipso window's record: its windows, each with its tabs. Empty without one.
+fn windows(config: &Path) -> Vec<Value> {
+    let saved: Option<Value> =
+        (fs::read(window_file(config)).ok()).and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    match saved {
+        Some(Value::Array(windows)) => windows,
+        _ => Vec::new(),
+    }
+}
+
+fn tabs_of(window: &Value) -> &[Value] {
+    window["tabs"].as_array().map_or(&[][..], Vec::as_slice)
 }
 
 /// The Kalipso window's tabs but the one whose pane is `pane`, as it saved them: each one's
 /// project, `None` for a shell, and whether it has unsaved files. Empty without a record.
 pub fn other_tabs(config: &Path, pane: u64) -> Vec<(Option<PathBuf>, bool)> {
-    let saved: Value = (fs::read(window_file(config)).ok())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    let windows = saved.as_array().map_or(&[][..], Vec::as_slice);
-    (windows.iter())
-        .flat_map(|window| window["tabs"].as_array().map_or(&[][..], Vec::as_slice))
+    (windows(config).iter())
+        .flat_map(tabs_of)
         .filter(|tab| tab["pane"].as_u64() != Some(pane))
         .map(|tab| {
             let root = tab["root"].as_str().map(PathBuf::from);
             (root, tab["unsaved"] == true)
+        })
+        .collect()
+}
+
+/// A tab of the Kalipso window, as its record has it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowTab {
+    pub pane: u64,
+    /// As its tab shows it: the name Alt+R gave it, or else its project's, or its program's.
+    pub title: String,
+    /// What a project's agents are doing: how many wait on an answer, work, are done and failed.
+    pub agents: [usize; 4],
+}
+
+/// The tabs of the Kalipso window that holds the tab whose pane is `pane`, in order, from its
+/// record. Empty without one.
+pub fn window_tabs(config: &Path, pane: u64) -> Vec<WindowTab> {
+    let windows = windows(config);
+    let Some(tabs) = (windows.iter())
+        .map(tabs_of)
+        .find(|tabs| tabs.iter().any(|tab| tab["pane"].as_u64() == Some(pane)))
+    else {
+        return Vec::new();
+    };
+    (tabs.iter())
+        .filter_map(|tab| {
+            let pane = tab["pane"].as_u64()?;
+            let folder = (tab["root"].as_str().or(tab["cwd"].as_str()))
+                .and_then(|dir| Path::new(dir).file_name())
+                .map(|name| name.to_string_lossy().into_owned());
+            let title = (tab["title"].as_str().map(str::to_owned))
+                .filter(|title| !title.is_empty())
+                .or(folder)
+                .unwrap_or_else(|| "Kalipso".to_owned());
+            let mut agents = [0; 4];
+            let counts = tab["agents"].as_str().unwrap_or_default().split(' ');
+            for (count, text) in agents.iter_mut().zip(counts) {
+                *count = text.parse().unwrap_or(0);
+            }
+            Some(WindowTab {
+                pane,
+                title,
+                agents,
+            })
         })
         .collect()
 }

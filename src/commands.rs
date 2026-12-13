@@ -44,8 +44,9 @@ pub enum Popover {
     Files,
     /// The actions of the Files pane's tab that don't fit its row, behind its ….
     Actions,
-    /// The right-click menu of an editor or Terminal tab.
+    /// The right-click menu of an editor or Terminal tab, and of a project's tab.
     Tab,
+    ProjectTab,
 }
 
 impl Popover {
@@ -54,7 +55,7 @@ impl Popover {
         use Popover::*;
         matches!(
             self,
-            Project | Keys | Claude | Git | Layout | Files | Actions | Tab
+            Project | Keys | Claude | Git | Layout | Files | Actions | Tab | ProjectTab
         )
     }
 }
@@ -227,6 +228,14 @@ pub const COMMANDS: &[Command] = &[
         &[(Char('o'), ALT)],
     ),
     window("New project tab: the welcome", "Ctrl+Shift+T", "tab"),
+    window(
+        "Reopen the project tab closed last",
+        "Ctrl+Shift+R",
+        "reopen",
+    ),
+    window("Duplicate the project tab", "Ctrl+Shift+D", "duplicate"),
+    window("Rename the project tab", "Alt+R", "rename"),
+    window("Close the project tab", "Ctrl+Shift+W", "close"),
     window("New window: the welcome", "", "window"),
     window("Next project tab", "Ctrl+Tab", "next"),
     window("Previous project tab", "Ctrl+Shift+Tab", "previous"),

@@ -58,7 +58,10 @@ const USER_VAR_CLEAR: &str = concat!(
     "\x1b]1337;SetUserVar=KALIPSO_ROOT=\x07",
     "\x1b]1337;SetUserVar=KALIPSO_UNSAVED=\x07",
     "\x1b]1337;SetUserVar=KALIPSO_AGENTS=\x07",
+    "\x1b]1337;SetUserVar=KALIPSO_TABS=\x07",
 );
+/// Set by the Kalipso window for a second tab on a project, as a duplicate: see `App::fresh`.
+const FRESH_VAR: &str = "KALIPSO_FRESH";
 /// Saves the terminal's title, and puts it back, where the terminal keeps a stack of them.
 const TITLE_PUSH: &str = "\x1b[22;0t";
 const TITLE_POP: &str = "\x1b[23;0t";
@@ -81,11 +84,13 @@ fn main() -> ExitCode {
     }
     let resume = std::env::var_os(update::CONTINUE_VAR).is_some();
     let welcome = std::env::var_os(welcome::VAR).is_some();
+    let fresh = std::env::var_os(FRESH_VAR).is_some();
     // SAFETY: no other thread has started yet. Removed so programs started from here don't pass
     // them on to a later Kalipso.
     unsafe {
         std::env::remove_var(update::CONTINUE_VAR);
         std::env::remove_var(welcome::VAR);
+        std::env::remove_var(FRESH_VAR);
     }
     let arg = std::env::args().nth(1);
     let root = PathBuf::from(arg.as_deref().unwrap_or("."));
@@ -150,7 +155,7 @@ fn main() -> ExitCode {
         };
         let result = match root {
             Ok(Some(Choice::Folder(root))) => {
-                run(terminal, root.clone(), resume).map(|next| Some((root, next)))
+                run(terminal, root.clone(), resume, fresh).map(|next| Some((root, next)))
             }
             Ok(Some(Choice::Terminal)) => {
                 shell = true;
@@ -191,13 +196,15 @@ fn release_terminal() -> io::Result<()> {
     )
 }
 
-/// Runs until the user quits, with Claude continuing its last conversation if `resume`. Returns
+/// Runs until the user quits, with Claude continuing its last conversation if `resume`, and with
+/// no session restored or saved if `fresh` (a duplicated project tab). Returns
 /// `App::reopen` and `App::switch`, to open an update, another folder or the welcome once the
 /// terminal is released.
 fn run(
     terminal: &mut ratatui::DefaultTerminal,
     root: PathBuf,
     resume: bool,
+    fresh: bool,
 ) -> io::Result<(Option<bool>, Option<Option<PathBuf>>)> {
     let (tx, rx) = mpsc::sync_channel(CHANNEL_SIZE);
 
@@ -236,6 +243,7 @@ fn run(
     app.claude.resume = resume
         .then(|| claude::latest_conversation(&ide::claude_dir(), &app.root))
         .flatten();
+    app.fresh = fresh;
     app.start_ide(); // Before any tab starts, for Claude's to connect.
     app.restore_session();
     let mut next_frame = Instant::now();
