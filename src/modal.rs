@@ -34,6 +34,8 @@ pub enum Then {
     NewFile(PathBuf),
     NewDir(PathBuf),
     Rename(PathBuf),
+    /// The Terminal pane's tab with this number, by name.
+    RenameTab(u64),
     /// To the Trash, or for good.
     Delete {
         paths: Vec<PathBuf>,
