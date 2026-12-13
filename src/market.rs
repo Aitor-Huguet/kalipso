@@ -13,19 +13,25 @@ use serde_json::Value;
 use crate::app::Event;
 
 /// The footer's labels, Yahoo's symbols and what they are, in the footer's order.
-pub const SYMBOLS: [(&str, &str, &str); 19] = [
+pub const SYMBOLS: [(&str, &str, &str); 27] = [
     ("VIX", "^VIX", "CBOE volatility index"),
     ("SP500", "^GSPC", "S&P 500"),
     ("NASDAQ", "^IXIC", "Nasdaq Composite"),
+    ("RUT", "^RUT", "Russell 2000"),
     ("DAX", "^GDAXI", "DAX"),
     ("STOXX50", "^STOXX50E", "Euro Stoxx 50"),
+    ("FTSE", "^FTSE", "FTSE 100"),
     ("NIKKEI", "^N225", "Nikkei 225"),
+    ("HSI", "^HSI", "Hang Seng"),
+    ("NIFTY", "^NSEI", "Nifty 50"),
     ("US10Y", "^TNX", "US 10-year Treasury yield"),
     ("DXY", "DX-Y.NYB", "US dollar index"),
     ("GOLD", "GC=F", "Gold futures"),
     ("SILVER", "SI=F", "Silver futures"),
+    ("COPPER", "HG=F", "Copper futures"),
     ("OIL", "CL=F", "WTI crude oil futures"),
     ("BRENT", "BZ=F", "Brent crude oil futures"),
+    ("NATGAS", "NG=F", "Natural gas futures"),
     ("BTC", "BTC-USD", "Bitcoin in US dollars"),
     ("ETH", "ETH-USD", "Ether in US dollars"),
     ("SOL", "SOL-USD", "Solana in US dollars"),
@@ -33,6 +39,8 @@ pub const SYMBOLS: [(&str, &str, &str); 19] = [
     ("EUR", "EURUSD=X", "EUR/USD"),
     ("AUD", "AUDUSD=X", "AUD/USD"),
     ("JPY", "JPY=X", "USD/JPY"),
+    ("CHF", "CHF=X", "USD/CHF"),
+    ("CNY", "CNY=X", "USD/CNY"),
 ];
 pub const EVERY: Duration = Duration::from_secs(60);
 
