@@ -65,8 +65,9 @@ marks the current one.
   tabs for next time. Also: the welcome (Alt+O); a new project (a folder made with `git init`)
   or a clone, both next to this one; run a task (package.json scripts with npm, pnpm, yarn or
   bun, cargo build/test/run/clippy, Makefile targets, justfile recipes) in a new terminal tab;
-  open the project in the file manager or copy its path; and the projects you worked in last,
-  with a ✓ on this one. Typing filters, as in every popover.
+  open the project in the file manager or copy its path; a new terminal tab; in the Kalipso window,
+  a new project tab or window on the welcome; and the projects you worked in last, with a ✓ on this
+  one. Typing filters, as in every popover.
 - **Keys**: the focused pane's keys. Enter runs one.
 - **Claude**: new terminal, Claude Code, Codex or other agent tabs, the model and effort new Claude
   tabs start with (Opus 5.5 at xhigh until you pick others), and whether Claude
@@ -132,7 +133,7 @@ in [Keyboard shortcuts](keys.md).
 | Alt+Z | Zoom the focused pane to full screen and back |
 | Ctrl+B | Hide / show the Files pane (not in the Terminal pane, where it goes to the tab's program). Going to Files shows it |
 | F1 | Every command, with its keys |
-| Alt+T / Alt+W | New / close a tab in the focused pane. In the Terminal pane, the new tab asks which agent or shell to run; in the editor it's a new file |
+| Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus. In the Terminal pane, the new tab asks which agent or shell to run; in the editor it's a new file |
 | Alt+PgUp / Alt+PgDn | Previous / next tab |
 | Alt+O | Open another folder: back to the welcome. With a tab open or unsaved changes, it asks first |
 | Alt+Home / Alt+End | The first tab (Files) / the last tab of the Terminal pane |

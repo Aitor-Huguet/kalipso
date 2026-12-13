@@ -32,7 +32,7 @@ lines selected in the editor.</sub>
 - **Multi-agent, not one assistant.** Twelve coding agents' CLIs run side by side in tabs, as many
   sessions as you like: Claude Code, Codex, Antigravity CLI, OpenCode, Copilot CLI, Aider, Qwen Code,
   Cursor CLI, Amp, Crush, Goose and Droid, next to plain terminals. They pick up their last session
-  when Kalipso reopens.
+  when Kalipso reopens, all but Amp, which starts a new thread.
 - **Different tools, models and skills per session.** Two Claude tabs can run Opus 5.5 and Haiku 5.5
   while Codex and OpenCode use their own models and providers. One popover lists every agent's
   skills, sends one to the right tab, and turns them on or off in each agent's own settings.
@@ -93,7 +93,7 @@ uninstalling.
 | Key | Action |
 |---|---|
 | Alt+← / Alt+→ | Previous / next tab, on across the panes: Files, Changes, History, the editor's files, the Terminal pane's tabs, and round |
-| Alt+1 … Alt+9 | A tab of the focused pane: Alt+2 in Files is Changes |
+| Alt+1 … Alt+9 | A tab of the focused pane: Alt+2 in Files is Changes. In the Kalipso window only Alt+1 … Alt+4, as Alt+5 to Alt+0 switch its themes |
 | Ctrl+P | Find a file by name |
 | Alt+F | Search the project's text |
 | F1 | Every command, with its keys |
@@ -141,7 +141,7 @@ Alt+T in the Terminal pane asks what to run in the new tab:
 - **Every agent's skills.** The **Skills** popover lists them all, types a skill's call (`/name`,
   `$name`, `@name`…) into the right tab, and turns skills on or off in each agent's own settings.
 - **Sessions come back.** Reopen Kalipso in the folder and Claude's tabs resume their conversations,
-  and each other agent's first tab its last session.
+  and each other agent's first tab its last session, but Amp's, which starts a new thread.
 - **Work on separate branches.** Give each agent a worktree, then compare their branches with
   yours, cherry-pick commits or have Claude review them in the Changes tab.
 
@@ -199,6 +199,13 @@ Of the agents, Claude Code goes furthest: it also connects to the editor.
   mouse, and they turn off from there.
 - The branch, how far it is ahead of and behind its upstream, and how many files have changed.
 
+### Several projects in one window
+
+In the Kalipso window, each tab is a project with its own kalipso-cli, files, editor and agents.
+Ctrl+Shift+T opens one on the welcome, and Ctrl+Tab, or tapping AltGr then ← / → or a number,
+switches between them. Alt+Shift+arrows split a terminal beside Kalipso, in the project's folder
+and theme.
+
 ### It updates itself
 
 Kalipso checks for a release every hour. Once you've paused with nothing unsaved, it asks, installs
@@ -216,7 +223,7 @@ Browse it at **<https://kalipso.sh/>**, or read the Markdown in [`docs/`](docs/)
 | Guide | Covers |
 |---|---|
 | [Installation](docs/installation.md) | Installers, what else you need, updates, manual and source installs, uninstalling |
-| [Kalipso desktop](docs/desktop.md) | The desktop program, keys, themes, platform notes |
+| [Kalipso desktop](docs/desktop.md) | The desktop program, project tabs, splits, keys, themes, platform notes |
 | [Using kalipso-cli](docs/cli.md) | Opening and quitting, the panes, the footer and its popovers, themes, search |
 | [Editor](docs/editor.md) | Editing keys, previews and images, Ctrl+K and suggestions, Claude's proposed edits |
 | [Files pane](docs/files.md) | The tree: making, moving, renaming and deleting files |
@@ -227,7 +234,7 @@ Browse it at **<https://kalipso.sh/>**, or read the Markdown in [`docs/`](docs/)
 | [Settings and files](docs/configuration.md) | What's saved where, environment variables, network requests |
 | [Troubleshooting](docs/troubleshooting.md) | Alt keys, Shift+Enter, Claude's editor link, pictures, Windows |
 | [FAQ](docs/faq.md) | Short answers to what people ask first |
-| [Tutorials](docs/tutorials/) | Hands-on walks: a first session, commits, a team of agents, settings, asking in the editor, finding and reading |
+| [Tutorials](docs/tutorials/) | Hands-on walks: a first session, commits, a team of agents, settings, asking in the editor, finding and reading, several projects in one window |
 | [Development](docs/development.md) | How it fits together, recipes for agents and keys, tests, releases, the website |
 
 ## Security

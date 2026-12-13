@@ -9,14 +9,15 @@ It keeps its own copy of WezTerm and its config, so a WezTerm you already use is
 
 ## Launching
 
-- From your applications menu or Start menu. It reopens the tabs it had when it closed, in the same
-  order: each project with its files and tabs, and each shell in its folder. With none kept, it
-  reopens the project you worked in last, or the first time shows the welcome, to pick a folder or
-  read the tutorials.
+- From your applications menu. It reopens the tabs it had when it closed, in the same order: each
+  project with its files and tabs, and each shell in its folder. With none kept, it reopens the
+  project you worked in last, or the first time shows the welcome, to pick a folder or read the
+  tutorials. On Windows the Start menu's Kalipso opens PowerShell.
 - From a shell: `kalipso [directory]`. It opens a new window there and gives the shell its prompt back.
 
-When kalipso-cli installs an update, it closes the window and opens a new one, from the new version,
-in the same folder. See [Updates](installation.md#updates).
+When kalipso-cli installs an update, it closes its project tab, and the window with its last tab, and
+opens a new window from the new version, in the same folder. Other project tabs stay open on the old
+version until you close them. See [Updates](installation.md#updates).
 
 ## Several projects in one window
 
@@ -84,10 +85,12 @@ with its session. Starting it in a folder, as `kalipso ~/code/app` does, opens j
 They are documented in the
 [wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings). Its shell, prompt and
 git settings aren't part of Kalipso. Alt+1 to Alt+0 switch its ten themes; kalipso-cli's
-[Theme popover](cli.md) has ten more, five of them gradients, which the window draws behind the text.
+[Theme popover](cli.md) has those and ten more, five of them gradients, which the window draws
+behind the text.
 
-Kalipso already passes the Alt keys through to [kalipso-cli](cli.md) while it runs, whose own keys
-are in [Keyboard shortcuts](keys.md). The window adds:
+While [kalipso-cli](cli.md) runs, the window passes Alt+←/→ and Alt+1 to Alt+4 through to it, so only
+Alt+5 to Alt+0 still switch themes there. kalipso-cli's own keys are in
+[Keyboard shortcuts](keys.md). The window adds:
 
 | Key | Action |
 |---|---|
@@ -99,6 +102,8 @@ are in [Keyboard shortcuts](keys.md). The window adds:
 | AltGr, then → / ← | Next / previous project tab: tap AltGr (press it and let go), then the arrow. Linux, with a layout that has AltGr |
 | AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |
 | Ctrl+Shift+1 … 9 | Project tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard |
+| Alt+5 … Alt+0 | The window's themes 5 to 10 |
+| Alt+Enter | Maximize the window, or restore it |
 
 ## What's been tried
 

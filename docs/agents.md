@@ -108,7 +108,7 @@ Every key goes to the tab's program except the [global keys](cli.md#global-keys)
 | Key | Action |
 |---|---|
 | Shift+←/→ | Previous / next tab in the pane |
-| Alt+1…9 | The first to ninth tab |
+| Alt+1…9 | The first to ninth tab (Alt+1…4 in the Kalipso window, whose Alt+5…0 switch themes) |
 | Alt+T / Alt+W | New tab / close the tab |
 | Alt+S | Scroll mode: ↑/↓, PgUp/PgDn and Home/End move back through the tab's last 10,000 lines, or scroll a full-screen program such as Claude Code. Esc or `q` leaves |
 
@@ -154,7 +154,7 @@ footer's **Skills** popover lists every agent's, with a ✓ on those that are on
   opens a tab if none runs that agent.
 - **Tab**, or a click on the ✓, turns a skill on or off in the agent's own settings, for its new
   sessions.
-- Skills a Claude tab's conversation has used say "used".
+- Skills the active Claude tab's conversation has used say "used".
 
 An agent shows when its own folder is in your home, such as `~/.codex` for Codex. Paths below are
 under your home folder (`~`) or the project (`./`):

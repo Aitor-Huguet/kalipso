@@ -10,7 +10,7 @@ Ctrl+Z undoes. Each open file is a tab, and Kalipso reopens them at their cursor
 | Ctrl+P | Open a file by fuzzy name, from any pane but the Terminal |
 | Alt+T | A new, untitled file. Ctrl+S asks where to save it, relative to the project |
 | Alt+W | Close the tab. With unsaved changes it asks first |
-| Alt+1…9 | The first to ninth tab |
+| Alt+1…9 | The first to ninth tab (Alt+1…4 in the Kalipso window, whose Alt+5…0 switch themes) |
 | Alt+PgUp / Alt+PgDn | Previous / next tab |
 
 Diffs, commits and Claude's proposed edits open in tabs of their own. A diff or a commit is read-only,
@@ -72,7 +72,8 @@ PNG, JPEG, GIF, WebP, BMP and ICO files open as pictures, fitted to the pane, wi
 underneath. Terminals that can draw pictures (WezTerm, kitty, iTerm2 and those with sixel) show
 real pixels, and others show them in half-height blocks. A GIF shows its first frame.
 
-Binary files, files over 64 MB and anything that isn't a regular file won't open.
+Binary files, text that isn't UTF-8, files over 64 MB and anything that isn't a regular file won't
+open.
 
 ## The gutter
 
@@ -83,8 +84,9 @@ running, problems show next to their lines, and F8 goes to the next one.
 ## Files that change on disk
 
 Files that Claude, another agent or any other program changes reload by themselves within a second,
-unless you have unsaved changes in them. Then the editor says so, and Ctrl+R reloads, dropping your
-changes.
+unless you have unsaved changes in them. Then the editor says so: Ctrl+R reloads, dropping your
+changes, and Ctrl+S overwrites the file with yours, after asking. If the file was deleted, Ctrl+S
+saves it again.
 
 ## Ask Claude in the editor
 
