@@ -228,21 +228,21 @@ function popovers(f: Facts, root: string, docs: boolean) {
       ...[t.NEW_PROJECT, t.CLONE, t.RUN_TASK, t.REVEAL_ROOT, t.COPY_ROOT].map((name) => row(name, '', go('docs/cli/#the-footer'))),
       command('New terminal tab', go('docs/agents/#opening-a-session')),
     ]),
-    claude: pop('claude', 'Claude pane: model and effort are for new tabs', [
-      ...f.commands.filter((c) => c.place === 'Pane(Focus::Claude)').map((c) => row(c.name, c.keys, go('docs/cli/#opening-a-session'))),
-      ...f.models.map((m) => row(`Model: ${m}`, '', go('docs/cli/#many-sessions-each-its-own'), m === f.model)),
-      ...f.efforts.map((e) => row(`Effort: ${e}`, '', go('docs/cli/#many-sessions-each-its-own'), e === f.effort)),
-      row(t.AI_COMPLETE, '', go('docs/cli/#ask-claude-in-the-editor')),
+    claude: pop('claude', 'Claude: model and effort are for new tabs', [
+      ...f.commands.filter((c) => c.place === 'Pane(Focus::Claude)').map((c) => row(c.name, c.keys, go('docs/agents/#opening-a-session'))),
+      ...f.models.map((m) => row(`Model: ${m}`, '', go('docs/agents/#models'), m === f.model)),
+      ...f.efforts.map((e) => row(`Effort: ${e}`, '', go('docs/agents/#models'), e === f.effort)),
+      row(t.AI_COMPLETE, '', go('docs/editor/#suggestions-as-you-type')),
     ]),
     skills: pop(
       'skills',
       'Skills: what each agent types to call one',
-      f.skills.map((s) => row(s.label, s.call ? s.call.replace('{}', 'name') : 'no call', go('docs/cli/#layout'))),
+      f.skills.map((s) => row(s.label, s.call ? s.call.replace('{}', 'name') : 'no call', go('docs/agents/#skills'))),
     ),
     git: pop(
       'git',
       '⎇ main',
-      f.commands.filter((c) => /^Left\((?!0\))/.test(c.place)).map((c) => row(c.name, c.keys, go('docs/cli/#files-pane'))),
+      f.commands.filter((c) => /^Left\((?!0\))/.test(c.place)).map((c) => row(c.name, c.keys, go('docs/git/'))),
     ),
     layout: pop('layout', 'Layout', [
       row('Next tab, on into the next pane', keysOf('Next tab, on into the next pane'), here('next')),
@@ -251,7 +251,7 @@ function popovers(f: Facts, root: string, docs: boolean) {
       row(t.SHOW_FILES, 'Ctrl+B', here('files', 'files')),
       row(t.SHOW_TERMINAL, '', here('term', 'term')),
       ...f.layouts.map((l, i) => row(l.name, '', docs ? ` data-layout="${i}" data-files="${l.files}" data-term="${l.term}" data-check="layout"` : go('docs/cli/#layout'))),
-      row(t.SHOW_HIDDEN, '', go('docs/cli/#files-pane'), true),
+      row(t.SHOW_HIDDEN, '', go('docs/files/#what-the-tree-shows'), true),
       row(t.SHOW_QUOTES, '', go('privacy/'), true),
     ]),
     theme: pop('theme', 'Theme and accent color', [
