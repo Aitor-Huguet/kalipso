@@ -1,0 +1,5 @@
+# kalipso-cli's: your own .zprofile. See .zshenv here.
+ZDOTDIR=$KALIPSO_USER_ZDOTDIR
+[[ -r $ZDOTDIR/.zprofile ]] && source $ZDOTDIR/.zprofile
+KALIPSO_USER_ZDOTDIR=$ZDOTDIR
+ZDOTDIR=$_kalipso_zdotdir
