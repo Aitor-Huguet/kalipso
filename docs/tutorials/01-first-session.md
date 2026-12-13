@@ -76,7 +76,7 @@ the gutter marks lines that differ from git's HEAD: green added, yellow changed,
 ## Leave, and come back
 
 ```keys
-Ctrl+Q  Quit. With unsaved changes it asks first
+Ctrl+Q  Quit. With unsaved files or open tabs it asks first
 Alt+O  Back to the welcome, to open another folder
 ```
 

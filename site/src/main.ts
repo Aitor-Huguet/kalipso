@@ -41,6 +41,22 @@ const ago = (iso: string) => {
 const old = location.hash.match(/^#\/([\w-]+)\.md(#.*)?$/);
 if (old) location.replace(`${ROOT}docs/${old[1] === 'index' ? '' : `${old[1]}/`}${old[2] ?? ''}`);
 
+// Sections that moved from Using kalipso-cli to pages of their own.
+const MOVED: Record<string, string> = {
+  'files-pane': 'files/',
+  'commits-and-pull-requests': 'git/#commits-and-pull-requests',
+  'comparing-branches': 'git/#comparing-branches',
+  editor: 'editor/',
+  'languages-previews-and-images': 'editor/#languages-previews-and-images',
+  'ask-claude-in-the-editor': 'editor/#ask-claude-in-the-editor',
+  'claude-code-and-the-editor': 'editor/#claude-code-and-the-editor',
+  'terminal-pane-agents-and-shells': 'agents/',
+  'many-sessions-each-its-own': 'agents/#many-sessions-each-its-own',
+  'opening-a-session': 'agents/#opening-a-session',
+};
+const moved = location.pathname.endsWith('/docs/cli/') && MOVED[location.hash.slice(1)];
+if (moved) location.replace(`${ROOT}docs/${moved}`);
+
 // ---- Themes: the ten of src/theme.rs, and an accent ----
 
 type Names = { theme: string; accent: string };

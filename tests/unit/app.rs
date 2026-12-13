@@ -423,7 +423,9 @@ fn f1_lists_every_command_and_runs_the_one_picked() {
     let Some(Modal::Pick { items, .. }) = &app.modal else {
         panic!("expected the commands")
     };
-    assert_eq!(items.len(), commands::COMMANDS.len());
+    let offered = commands::COMMANDS.iter().filter(|c| app.offers(c)).count();
+    assert_eq!(items.len(), offered, "all but the window's own");
+    assert!(offered < commands::COMMANDS.len());
     assert!(
         items
             .iter()
@@ -869,7 +871,10 @@ fn the_footer_shows_the_project_and_the_theme_popover_tries_colors_out() {
     assert!(app.themed);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     assert!(app.modal.is_none());
-    assert!(app.to_terminal.ends_with(theme::RESET));
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::sequence(theme::OWN).unwrap())
+    );
     assert!(!app.themed);
     assert!(app.servers.config["theme"].is_null(), "nothing was saved");
 
@@ -891,7 +896,10 @@ fn the_footer_shows_the_project_and_the_theme_popover_tries_colors_out() {
 
     app.apply_setting(&format!("{THEME}{}", theme::OWN));
     assert!(!app.themed);
-    assert!(app.to_terminal.ends_with(theme::RESET));
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::sequence(theme::OWN).unwrap())
+    );
     drop(app);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -1362,7 +1370,7 @@ fn open_files_and_tabs_are_saved_as_they_change_and_reopened() {
     );
     assert_eq!(active, 0, "b.txt is gone, so a.txt is the one left");
     let (tabs, active) = again.claude.saved();
-    let kinds: Vec<Kind> = tabs.iter().map(|(kind, _)| *kind).collect();
+    let kinds: Vec<Kind> = tabs.iter().map(|(kind, ..)| *kind).collect();
     assert_eq!(kinds, [Kind::Claude, Kind::Shell, codex]);
     assert_eq!(
         tabs[0].1.as_deref(),
@@ -2722,11 +2730,13 @@ fn copy_cut_paste_and_duplicate_and_open_files_follow_a_move() {
     fs::create_dir(dir.join("sub")).unwrap();
     fs::write(dir.join("a.txt"), "a").unwrap();
     app.files.refresh();
-    app.open_file(&dir.join("a.txt"));
-    app.set_focus(Focus::Files);
     let ctrl = |app: &mut App, c| press(app, KeyCode::Char(c), KeyModifiers::CONTROL);
 
-    app.files.reveal(&dir.join("a.txt"));
+    // A click opens the file and leaves the focus in Files, for Ctrl+C to copy the file.
+    let a = find_on_screen(&mut app, "a.txt");
+    click(&mut app, a);
+    assert_eq!(app.editor.docs[0].path, Some(dir.join("a.txt")));
+    assert_eq!(app.focus, Focus::Files);
     ctrl(&mut app, 'c');
     ctrl(&mut app, 'v');
     wait_for_copy(&mut app, &events);
@@ -2906,5 +2916,326 @@ fn suggestions_are_asked_for_only_when_turned_on_and_shown_where_asked() {
     assert_eq!(app.editor.ghost_here(), Some("n() {}"));
     press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     assert_eq!(app.editor.docs[0].buf.text(), "fn main() {}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// An app in `dir/proj`, so new projects and clones go in `dir`, with its events.
+fn project_app(name: &str) -> (App, PathBuf, mpsc::Receiver<Event>) {
+    let dir = std::env::temp_dir().join(format!("kalipso-project-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("proj")).unwrap();
+    let dir = dir.canonicalize().unwrap();
+    let (tx, rx) = mpsc::sync_channel(64);
+    (App::new(dir.join("proj"), tx), dir, rx)
+}
+
+/// Opens the Project popover and chooses its row that starts with `row`.
+fn project_choose(app: &mut App, row: &str) {
+    app.run_command(commands::popover_command(Popover::Project));
+    let Some(Modal::Pick {
+        items, selected, ..
+    }) = &mut app.modal
+    else {
+        panic!("expected the Project popover")
+    };
+    *selected = (items.iter().position(|item| item.starts_with(row)))
+        .unwrap_or_else(|| panic!("no {row} in {items:?}"));
+    press(app, KeyCode::Enter, KeyModifiers::NONE);
+}
+
+#[test]
+fn the_project_popover_switches_to_a_recent_project_or_where_its_shell_went() {
+    let (mut app, dir, rx) = project_app("switch");
+    let other = dir.join("zebra");
+    fs::create_dir_all(other.join("sub")).unwrap();
+    let sessions = app.servers.config_path.with_file_name("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    for root in [&app.root, &other] {
+        let name = format!("{}.json", claude::folder_name(root));
+        let saved = json!({"root": root.to_string_lossy()}).to_string();
+        fs::write(sessions.join(name), saved).unwrap();
+    }
+    app.run_command(commands::popover_command(Popover::Project));
+    let Some(Modal::Pick { items, .. }) = &app.modal else {
+        panic!("expected the Project popover")
+    };
+    let other_row = other.display().to_string();
+    assert!(items.contains(&other_row), "{items:?}");
+    assert_eq!(app.is_set(&app.root.display().to_string()), Some(true));
+    assert_eq!(app.is_set(&other_row), Some(false));
+    type_text(&mut app, "zebra");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(
+        app.switch,
+        Some(Some(other.clone())),
+        "nothing open, so no question"
+    );
+
+    app.switch = None;
+    app.should_quit = false;
+    project_choose(&mut app, SHELL);
+    assert!(matches!(app.modal, Some(Modal::Shell { .. })));
+    type_text(&mut app, &format!("cd {}/sub\r", other.display()));
+    let sub = other.join("sub");
+    pump(
+        &mut app,
+        &rx,
+        |app| matches!(&app.modal, Some(Modal::Shell { cwd, .. }) if *cwd == sub),
+    );
+    assert!(screen_text(&mut app).contains("/zebra/sub ^O"));
+    let narrow = render(&mut app, 40, 20);
+    let rows: String = (0..20).map(|row| row_text(&narrow, row)).collect();
+    assert!(
+        rows.contains(" Open …"),
+        "a long folder keeps its end: {rows}"
+    );
+    assert!(rows.contains("/zebra/sub ^O"), "{rows}");
+    press(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    let Some(Modal::Confirm { title, .. }) = &app.modal else {
+        panic!("drawing opened a terminal tab, so it asks")
+    };
+    assert!(
+        title.ends_with(&format!("Open {}?", sub.display())),
+        "{title}"
+    );
+    press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
+    assert_eq!(app.switch, Some(Some(sub)));
+
+    project_choose(&mut app, SHELL);
+    type_text(&mut app, "exit\r");
+    pump(&mut app, &rx, |app| app.modal.is_none());
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn new_projects_and_clones_go_next_to_this_one_and_open() {
+    let (mut app, dir, rx) = project_app("new");
+    project_choose(&mut app, NEW_PROJECT);
+    let Some(Modal::Input { input, .. }) = &app.modal else {
+        panic!("expected the folder's prompt")
+    };
+    assert_eq!(
+        input.text(),
+        format!("{}/", dir.display()),
+        "typed in for you"
+    );
+    type_text(&mut app, "fresh");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(dir.join("fresh/.git").is_dir(), "{:?}", app.message);
+    assert_eq!(app.switch, Some(Some(dir.join("fresh"))));
+
+    app.switch = None;
+    app.should_quit = false;
+    project_choose(&mut app, NEW_PROJECT);
+    type_text(&mut app, "proj");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    fs::write(dir.join("proj/a.txt"), "").unwrap();
+    project_choose(&mut app, NEW_PROJECT);
+    type_text(&mut app, "proj");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(
+        app.message
+            .as_ref()
+            .is_some_and(|m| m.contains("isn't empty"))
+    );
+    assert_eq!(app.switch, None);
+
+    let remote = dir.join("remote/lib.git");
+    let out = std::process::Command::new("git")
+        .args(["init", "-q", "--bare"])
+        .arg(&remote)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    project_choose(&mut app, CLONE);
+    type_text(&mut app, &remote.display().to_string());
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(matches!(app.modal, Some(Modal::Wait(_))));
+    pump(&mut app, &rx, |app| app.switch.is_some());
+    assert_eq!(app.switch, Some(Some(dir.join("lib"))));
+    assert!(dir.join("lib/.git").is_dir());
+
+    app.switch = None;
+    app.should_quit = false;
+    project_choose(&mut app, CLONE);
+    type_text(&mut app, &remote.display().to_string());
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(
+        app.message
+            .as_ref()
+            .is_some_and(|m| m.contains("already there"))
+    );
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn run_a_task_types_it_into_a_new_terminal_tab() {
+    use crate::term::Tab;
+    let (mut app, dir, rx) = project_app("task");
+    project_choose(&mut app, RUN_TASK);
+    assert!(
+        app.message
+            .as_ref()
+            .is_some_and(|m| m.starts_with("No tasks"))
+    );
+    fs::write(dir.join("proj/Makefile"), "hello:\n\techo hi\n").unwrap();
+    project_choose(&mut app, RUN_TASK);
+    let Some(Modal::Pick { items, .. }) = &app.modal else {
+        panic!("expected the tasks")
+    };
+    assert_eq!(items, &["make hello"]);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!((app.focus, app.claude.tabs.len()), (Focus::Claude, 1));
+    pump(&mut app, &rx, |app| match &app.claude.tabs[0] {
+        Tab::Run(term) => term.contents().contains("make hello"),
+        Tab::Menu { .. } => false,
+    });
+    drop(app);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_kalipso_window_hears_where_alt_arrows_leave_and_what_to_open() {
+    assert_eq!(edge([3, 2, 1], Focus::Files, 0), "first");
+    assert_eq!(edge([3, 2, 1], Focus::Files, 2), "");
+    assert_eq!(edge([3, 2, 1], Focus::Editor, 1), "");
+    assert_eq!(edge([3, 2, 2], Focus::Claude, 0), "");
+    assert_eq!(edge([3, 2, 2], Focus::Claude, 1), "last");
+    assert_eq!(
+        edge([3, 0, 0], Focus::Claude, 0),
+        "last",
+        "an empty pane is one stop"
+    );
+
+    let mut app = test_app();
+    let split = commands::named("Split: a terminal on the left").unwrap();
+    app.in_window = false;
+    app.command_menu();
+    let Some(Modal::Pick { items, .. }) = &app.modal else {
+        panic!("expected F1's list")
+    };
+    assert!(
+        !items.contains(&split.item()),
+        "other terminals can't split"
+    );
+    app.modal = None;
+    app.run_command(split);
+    assert_eq!(app.message.as_deref(), Some("Only in the Kalipso window"));
+    app.handle(Event::Tick);
+    assert!(!app.to_terminal.contains("KALIPSO_EDGE"));
+
+    app.in_window = true;
+    app.to_terminal.clear();
+    app.run_command(split);
+    app.run_command(split);
+    let asks = [
+        theme::user_var("KALIPSO_DO", "split Left 1"),
+        theme::user_var("KALIPSO_DO", "split Left 2"),
+    ];
+    assert_eq!(
+        app.to_terminal,
+        asks.concat(),
+        "each ask differs from the last"
+    );
+
+    app.to_terminal.clear();
+    press(&mut app, KeyCode::End, KeyModifiers::ALT);
+    assert_eq!(app.focus, Focus::Claude);
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_EDGE", "last"));
+    app.to_terminal.clear();
+    app.handle(Event::Tick);
+    assert!(
+        !app.to_terminal.contains("KALIPSO_EDGE"),
+        "only when it changes"
+    );
+    press(&mut app, KeyCode::Home, KeyModifiers::ALT);
+    assert_eq!((app.focus, app.left), (Focus::Files, 0));
+    assert!(
+        app.to_terminal
+            .ends_with(&theme::user_var("KALIPSO_EDGE", "first"))
+    );
+}
+
+#[test]
+fn a_double_click_renames_a_tab_and_a_tab_dropped_on_another_takes_its_place() {
+    use MouseButton::Left;
+    use MouseEventKind::{Down, Drag, Up};
+    let (mut app, dir) = app_in("tabs");
+    fs::write(dir.join("a.txt"), "a\n").unwrap();
+    fs::write(dir.join("b.txt"), "b\n").unwrap();
+    app.editor.open(&dir.join("a.txt")).unwrap();
+    app.editor.open(&dir.join("b.txt")).unwrap();
+
+    // Editor tabs: their file is renamed.
+    let (a, b) = (
+        find_on_screen(&mut app, "a.txt"),
+        find_on_screen(&mut app, "b.txt"),
+    );
+    mouse(&mut app, Down(Left), b);
+    mouse(&mut app, Drag(Left), a);
+    mouse(&mut app, Up(Left), a);
+    let paths: Vec<_> = (app.editor.docs.iter())
+        .filter_map(|doc| doc.path.clone())
+        .collect();
+    assert_eq!(paths, [dir.join("b.txt"), dir.join("a.txt")]);
+    assert_eq!(app.editor.active, 0, "the tab moved shows");
+    let a = find_on_screen(&mut app, "a.txt");
+    click(&mut app, a);
+    assert!(app.modal.is_none(), "one click only shows it");
+    click(&mut app, a);
+    assert!(matches!(&app.modal, Some(Modal::Input { title, .. }) if title == "Rename a.txt to"));
+    type_text(&mut app, "c.txt");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(dir.join("c.txt").is_file() && !dir.join("a.txt").exists());
+    assert_eq!(app.editor.docs[1].path, Some(dir.join("c.txt")));
+
+    // Terminal tabs: the tab is, and keeps its name in the session. The first draw started tab 1.
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.set_focus(Focus::Claude);
+    let (two, three) = (
+        find_on_screen(&mut app, "2 terminal"),
+        find_on_screen(&mut app, "3 terminal"),
+    );
+    mouse(&mut app, Down(Left), three);
+    mouse(&mut app, Drag(Left), two);
+    assert!(app.selection.is_none(), "dragging a tab selects no text");
+    mouse(&mut app, Up(Left), two);
+    let numbers: Vec<u64> = app.claude.programs().iter().map(|tab| tab.number).collect();
+    assert_eq!(numbers, [1, 3, 2]);
+    let three = find_on_screen(&mut app, "3 terminal");
+    click(&mut app, three);
+    click(&mut app, three);
+    assert!(
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 3 to"))
+    );
+    type_text(&mut app, "server");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(screen_text(&mut app).contains("3 server"));
+    app.handle(Event::Tick);
+    let path = session::file(&app.servers.config_path, &app.root);
+    let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved["tabs"][1]["name"], "server", "{saved}");
+    assert_eq!(saved["tabs"][2].get("name"), None);
+    let (tx, _rx) = mpsc::sync_channel(8);
+    let mut again = App::new(dir.clone(), tx.clone());
+    again.servers = Servers::with_config(dir.clone(), tx, app.servers.config_path.clone());
+    again.restore_session();
+    assert_eq!(
+        again.claude.name(2).as_deref(),
+        Some("server"),
+        "reopened as tab 2, with its name"
+    );
+    drop(again);
+
+    app.claude.rename(3, " ");
+    assert_eq!(
+        app.claude.name(3).as_deref(),
+        Some("terminal"),
+        "back to its own"
+    );
+    drop(app);
     fs::remove_dir_all(&dir).unwrap();
 }

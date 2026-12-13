@@ -61,6 +61,6 @@ underneath. WezTerm, which is the Kalipso window, kitty, iTerm2 and terminals wi
 pixels, and others draw them in half-height blocks.
 
 Everything else opens as code, highlighted in over 180 languages and file formats. More in
-[Languages, previews and images](../cli.md#languages-previews-and-images).
+[Languages, previews and images](../editor.md#languages-previews-and-images).
 
 That's the tour. **F1** lists every command, with its keys, whenever you forget one.

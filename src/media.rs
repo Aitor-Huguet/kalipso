@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+use image::imageops::FilterType;
 use image::{DynamicImage, ImageReader, RgbaImage};
 use ratatui::Frame;
 use ratatui::layout::{Rect, Size};
@@ -10,7 +11,7 @@ use ratatui::style::Style;
 use ratatui::widgets::Paragraph;
 use ratatui_image::picker::Picker;
 use ratatui_image::protocol::StatefulProtocol;
-use ratatui_image::{FontSize, Resize, StatefulImage};
+use ratatui_image::{CropOptions, FontSize, Resize, StatefulImage};
 
 use crate::theme;
 
@@ -76,10 +77,28 @@ impl Shown {
 /// Decodes an image file. A GIF shows its first frame.
 // ponytail: decodes on the UI thread; move it to a thread if big photos stall the editor.
 pub fn load(path: &Path, max_bytes: u64) -> Result<Shown, String> {
-    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if size > max_bytes {
-        return Err(format!("too large to show ({} MB)", size / (1024 * 1024)));
+    let (image, caption) = decode(path, max_bytes)?;
+    Ok(Shown::new(image, caption))
+}
+
+/// The size of a file small enough to read. A pipe or a device would never end.
+fn size_of(path: &Path, max_bytes: u64) -> Result<u64, String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("not a file".into());
     }
+    if meta.len() > max_bytes {
+        return Err(format!(
+            "too large to show ({} MB)",
+            meta.len() / (1024 * 1024)
+        ));
+    }
+    Ok(meta.len())
+}
+
+/// An image file's picture, and a line saying what it is.
+fn decode(path: &Path, max_bytes: u64) -> Result<(DynamicImage, String), String> {
+    let size = size_of(path, max_bytes)?;
     let reader = ImageReader::open(path)
         .and_then(ImageReader::with_guessed_format)
         .map_err(|e| e.to_string())?;
@@ -92,26 +111,51 @@ pub fn load(path: &Path, max_bytes: u64) -> Result<Shown, String> {
         format.unwrap_or_else(|| "image".into()),
         human_size(size)
     );
-    Ok(Shown::new(image, caption))
+    Ok((image, caption))
 }
 
-/// Draws an SVG document's text to fit `area` (in cells) as sharply as the terminal shows it,
-/// transparent where it is.
-pub fn svg(text: &str, area: Size) -> Result<Shown, String> {
+/// A picture in a Markdown page: `width` pixels wide or as wide as it is, but no wider than
+/// `room` cells, scaled to its place once. With the cells it fills.
+pub fn figure(
+    path: &Path,
+    width: Option<u32>,
+    room: u16,
+    max_bytes: u64,
+) -> Result<(Shown, Size), String> {
+    let image = if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
+    {
+        size_of(path, max_bytes)?;
+        let tree = parse_svg(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+        rasterize(&tree, width.map_or(1.0, |w| w as f32 / tree.size().width()))?
+    } else {
+        decode(path, max_bytes)?.0
+    };
+    let (cell_width, cell_height) = cell_size();
+    let (cell_width, cell_height) = (u32::from(cell_width.max(1)), u32::from(cell_height.max(1)));
+    let wide = (width.unwrap_or(image.width())).min(u32::from(room) * cell_width);
+    let image = image.resize(wide.max(1), u32::MAX, FilterType::Triangle);
+    let cells = Size::new(
+        image.width().div_ceil(cell_width) as u16,
+        image.height().div_ceil(cell_height) as u16,
+    );
+    Ok((Shown::new(image, String::new()), cells))
+}
+
+fn parse_svg(text: &str) -> Result<resvg::usvg::Tree, String> {
     static FONTS: OnceLock<resvg::usvg::FontdbResolver> = OnceLock::new();
     let resolvers = resvg::usvg::Resolvers {
         font: FONTS.get_or_init(resvg::usvg::FontdbResolver::system),
         ..Default::default()
     };
-    let tree = resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default(), &resolvers)
-        .map_err(|e| e.to_string())?;
+    resvg::usvg::Tree::from_str(text, &resvg::usvg::Options::default(), &resolvers)
+        .map_err(|e| e.to_string())
+}
+
+/// An SVG drawn `scale` times its own size, transparent where it is.
+fn rasterize(tree: &resvg::usvg::Tree, scale: f32) -> Result<DynamicImage, String> {
     let size = tree.size();
-    let cell = cell_size();
-    let room = (
-        f32::from(area.width.max(1)) * f32::from(cell.0),
-        f32::from(area.height.saturating_sub(1).max(1)) * f32::from(cell.1),
-    );
-    let scale = (room.0 / size.width()).min(room.1 / size.height());
     let (width, height) = (
         (size.width() * scale).ceil() as u32,
         (size.height() * scale).ceil() as u32,
@@ -119,14 +163,29 @@ pub fn svg(text: &str, area: Size) -> Result<Shown, String> {
     let mut pixmap =
         resvg::tiny_skia::Pixmap::new(width, height).ok_or("the SVG has no size".to_owned())?;
     resvg::render(
-        &tree,
+        tree,
         resvg::tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
     let image = RgbaImage::from_raw(width, height, pixmap.take_demultiplied())
         .ok_or("the SVG didn't draw".to_owned())?;
+    Ok(DynamicImage::ImageRgba8(image))
+}
+
+/// Draws an SVG document's text to fit `area` (in cells) as sharply as the terminal shows it,
+/// transparent where it is.
+pub fn svg(text: &str, area: Size) -> Result<Shown, String> {
+    let tree = parse_svg(text)?;
+    let size = tree.size();
+    let cell = cell_size();
+    let room = (
+        f32::from(area.width.max(1)) * f32::from(cell.0),
+        f32::from(area.height.saturating_sub(1).max(1)) * f32::from(cell.1),
+    );
+    let scale = (room.0 / size.width()).min(room.1 / size.height());
+    let image = rasterize(&tree, scale)?;
     let caption = format!("{} × {} · SVG", size.width().round(), size.height().round());
-    Ok(Shown::new(DynamicImage::ImageRgba8(image), caption))
+    Ok(Shown::new(image, caption))
 }
 
 fn human_size(bytes: u64) -> String {
@@ -160,6 +219,16 @@ pub fn draw(frame: &mut Frame, area: Rect, shown: &mut Shown) {
         .style(Style::new().fg(theme::MUTED))
         .centered();
     frame.render_widget(caption, Rect::new(area.x, area.bottom() - 1, area.width, 1));
+}
+
+/// The rows of a figure that are in `area`: its bottom when its top is scrolled away.
+pub fn draw_rows(frame: &mut Frame, area: Rect, shown: &mut Shown, clip_top: bool) {
+    let options = CropOptions {
+        clip_top,
+        clip_left: false,
+    };
+    let image = StatefulImage::default().resize(Resize::Crop(Some(options)));
+    frame.render_stateful_widget(image, area, &mut shown.protocol);
 }
 
 #[cfg(test)]

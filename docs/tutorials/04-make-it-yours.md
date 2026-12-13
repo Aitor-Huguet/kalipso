@@ -1,7 +1,7 @@
 # Make it yours
 
 Themes, accents, pane sizes, language servers and the footer's settings. Five minutes, and Kalipso
-remembers all of it.
+remembers all of it: [Settings and files](../configuration.md) says where.
 
 ## Pick a theme
 

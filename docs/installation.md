@@ -53,6 +53,20 @@ cargo run --release -- path/to/project
 
 Requires Rust 1.89 or newer.
 
+## What else you need
+
+Nothing else is needed to start. These make more of Kalipso work:
+
+| Tool | For |
+|---|---|
+| [Claude Code](https://claude.com/claude-code) | The first tab, Ctrl+K in the editor, and the commit, pull request and review writers. The first tab offers its installer |
+| Other coding agents | Their tabs. Each tab offers the agent's official installer: see [Coding agents](agents.md#installing-an-agent) |
+| `git` | The Changes and History tabs, the gutter and the branch in the footer |
+| [GitHub CLI](https://cli.github.com/) (`gh`), logged in | Opening pull requests |
+| `curl` | Update checks and the footer's market quotes |
+| A [language server](language-servers.md) | Go to definition and problems |
+| A terminal with Nerd Font symbols | File icons: the Kalipso window, WezTerm or Ghostty |
+
 ## Updates
 
 kalipso-cli checks for a new release when it starts and every hour after. When one is out, it asks
@@ -79,4 +93,5 @@ running an installer once. Claude's conversation carries over from 0.7.0 on.
 | Kalipso, Windows | `%LOCALAPPDATA%\Programs\Kalipso`, its Start menu entry and its `PATH` entry |
 | kalipso-cli | `~/.local/bin/kalipso-cli` and the `PATH` line the installer added to your shell config |
 
-kalipso-cli settings live in `~/.config/kalipso`. Claude Code keeps its own in `~/.claude`.
+kalipso-cli settings and sessions live in `~/.config/kalipso`; delete it too to forget them. Claude
+Code keeps its own in `~/.claude`. See [Settings and files](configuration.md).

@@ -223,6 +223,7 @@ fn fake_term(input: Sender<Vec<u8>>) -> Term {
         size: (24, 80),
         origin: (0, 0),
         session: None,
+        name: None,
         install: None,
     }
 }

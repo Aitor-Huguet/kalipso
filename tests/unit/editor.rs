@@ -521,6 +521,35 @@ fn markdown_opens_as_a_preview_that_alt_v_and_the_switcher_flip() {
 }
 
 #[test]
+fn a_markdown_preview_draws_its_pictures_in_place_of_their_alt_text() {
+    let dir = temp_dir("figures");
+    let path = dir.join("README.md");
+    // Stripes, so each half-block cell has two colors and draws a block rather than a space.
+    let stripes = |_, y| image::Rgba([255 * (y / 10 % 2) as u8, 0, 255, 255]);
+    (image::RgbaImage::from_fn(40, 40, stripes))
+        .save(dir.join("dot.png"))
+        .unwrap();
+    fs::write(
+        &path,
+        "Top\n\n![Dot](dot.png)\n\n![Gone](gone.png)\n\nEnd\n",
+    )
+    .unwrap();
+    let mut editor = Editor::default();
+    editor.open(&path).unwrap();
+    let rows = screen(&mut editor, 40, 12);
+    let text = rows.join("\n");
+    assert!(
+        !text.contains("Dot") && text.contains("▣ Gone"),
+        "{rows:#?}"
+    );
+    // 40 pixels in cells of 10 × 20: two rows, between "Top" and the missing picture's alt.
+    let at = |needle: &str| rows.iter().position(|row| row.contains(needle)).unwrap();
+    assert_eq!(at("▣ Gone") - at("Top"), 5, "{rows:#?}");
+    assert!(rows[at("Top") + 2].contains(['▀', '▄']), "{rows:#?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn an_image_opens_as_a_picture_that_is_never_saved() {
     let dir = temp_dir("image");
     let path = dir.join("dot.png");

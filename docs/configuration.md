@@ -1,0 +1,104 @@
+# Settings and files
+
+kalipso-cli has no settings screen: everything you pick in the footer's popovers is remembered as
+you pick it, and each project reopens as you left it. This page lists what is kept where, the
+environment variables it reads, and what it writes outside its own folder.
+
+## What's remembered
+
+- **Everywhere:** the theme and accent, the model and effort new Claude tabs start with, whether
+  Claude suggests code as you type, whether the Files pane shows dotfiles and ignored files, the pane
+  sizes, the window's opacity in the Kalipso window, whether the footer shows market quotes and
+  their timeframe, and whether to check for updates.
+- **Per project:** the files open in the editor, each at its cursor, and the Terminal pane's tabs,
+  Claude's with their conversations (see [Sessions that come back](agents.md#sessions-that-come-back)),
+  and which language servers you've allowed to start.
+
+## Where files live
+
+| Path | What |
+|---|---|
+| `~/.config/kalipso/config.json` | The settings. Under `$XDG_CONFIG_HOME/kalipso` when that's set |
+| `~/.config/kalipso/sessions/` | One file per project: its open files and tabs, saved as they change |
+| `~/.claude/ide/<port>.lock` | While kalipso-cli runs: how Claude Code finds the editor. Only your user can read it, and it's removed on quit |
+| `~/.local/bin/kalipso-cli` | The program. See [Installation](installation.md#uninstalling) for the Kalipso program's files |
+
+Claude Code and the other agents keep their own settings, logins and conversations in their own
+folders, such as `~/.claude` and `~/.codex`. Kalipso reads Claude's to resume conversations and list
+skills.
+
+## config.json
+
+The file is JSON, written whenever a setting changes. Every key is optional; a missing one takes its
+default.
+
+| Key | Set from | Default |
+|---|---|---|
+| `theme` | **Theme** popover: a theme's name, or `"Terminal's own"` | The terminal's own colors |
+| `accent` | **Theme** popover: `Cyan`, `Magenta`, `Green`, `Yellow`, `Blue` or `Red` | `"Cyan"` |
+| `claude_model` | **Claude** popover | `"claude-opus-5-5"` |
+| `claude_effort` | **Claude** popover: `low`, `medium`, `high`, `xhigh` or `max` | `"xhigh"` |
+| `ai_complete` | **Claude** popover: "Suggest code as you type" | `false` |
+| `show_hidden` | `.` in the Files tab, or the **Layout** popover | `true` |
+| `panes` | Dragging a border, Alt+Shift+←/→ or a layout: `{"files": …, "claude": …}`, each a share of the width | The default layout |
+| `opacity` | **Layout** popover, in the Kalipso window: 10 to 100 | `70` |
+| `market_quotes` | **Layout** or **Markets** popover | `true` |
+| `market_timeframe` | **Markets** popover's tabs: `H1`, `H4`, `D1`, `WK`, `MN`, `QT`, `ST`, `YR`, `Y3`, `Y5` or `Y10` | `"D1"` |
+| `auto_update` | The version button's popover | `true` |
+| `trusted_servers` | The language-server prompt: `{"/path/to/project": ["rust-analyzer", …]}` | `{}` |
+
+You can edit it while kalipso-cli isn't running. To start over, delete it; to forget a project's tabs
+and files, delete its file in `sessions/`.
+
+## Environment variables
+
+kalipso-cli reads:
+
+| Variable | Used for |
+|---|---|
+| `XDG_CONFIG_HOME` | Where its settings live |
+| `CLAUDE_CONFIG_DIR` | Claude Code's folder, `~/.claude` by default: its IDE lock files, conversations and skills |
+| `SHELL` | The program terminal tabs run, and the shell asked for an agent's `PATH` |
+| `PATH` | Where it looks for `git`, `gh`, `curl`, the agents and the language servers |
+| `TERM_PROGRAM` | `WezTerm` or `ghostty` turns on the Files pane's Nerd Font icons |
+| `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, shows icons and reopens a new window after an update |
+
+Every Terminal pane tab gets `TERM=xterm-256color`, `COLORTERM=truecolor`, and the
+`CLAUDE_CODE_SSE_PORT` and `ENABLE_IDE_INTEGRATION` that point Claude Code at the editor. Language
+servers start without the Anthropic, OpenAI, xAI and OpenRouter API keys in their environment: see
+[Consent](language-servers.md#consent).
+
+## Terminal user variables
+
+kalipso-cli tells the terminal about itself with WezTerm's user variables, which other terminals
+ignore:
+
+- `KALIPSO` is `1` while kalipso-cli runs, so a WezTerm config can pass the Alt keys through to it
+  only then. See [Troubleshooting](troubleshooting.md#wezterm).
+- The Kalipso window's `kalipso.lua` follows the rest: `KALIPSO_OPACITY`, the **Layout** popover's
+  opacity; `KALIPSO_THEME`, the theme, so its splits wear it too; `KALIPSO_DO`, a split, a new
+  project tab or window, or the next or previous one; and `KALIPSO_EDGE`, set when Alt+←/→ would
+  walk out of kalipso-cli's tabs and into a split.
+
+## What it writes elsewhere
+
+Besides its own folder and the IDE lock file, kalipso-cli writes only when you ask it to:
+
+- **Skills:** turning a skill on or off edits that agent's own settings file, as listed in
+  [Skills](agents.md#skills).
+- **Files:** the Files tab's actions, and deletes go to the system's Trash.
+- **Git:** commits, branches, tags and pushes, with your own git and identity.
+- **Installers:** an agent's or language server's install runs only when you say yes.
+
+## Network
+
+kalipso-cli makes two kinds of requests of its own, and both can be turned off:
+
+- **Updates:** a request to github.com every hour, to see the latest release's tag. Turn it off in
+  the popover of the version button at the right end of the footer.
+- **Market quotes:** a request to Yahoo Finance every minute, for the footer's quotes. Turn them off
+  in the **Layout** or **Markets** popover.
+
+The agents, and the `claude -p` that writes commits and answers Ctrl+K, talk to their own providers
+as they do outside Kalipso. There is no telemetry and no account. Every request is listed on the
+[privacy page](https://kalipso.sh/privacy/).

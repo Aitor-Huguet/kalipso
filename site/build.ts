@@ -21,7 +21,7 @@ const OUT = join(HERE, 'dist');
 const read = (path: string) => readFileSync(join(REPO, path), 'utf8');
 
 /** Docs in the order the Files pane lists them; other docs/*.md follow alphabetically. */
-const DOC_ORDER = ['index', 'installation', 'desktop', 'cli', 'language-servers', 'troubleshooting', 'faq', 'development'];
+const DOC_ORDER = ['index', 'installation', 'desktop', 'cli', 'editor', 'files', 'git', 'agents', 'keys', 'language-servers', 'configuration', 'troubleshooting', 'faq', 'development'];
 /** Each tutorial's icon on the tutorials page, by its URL's name. */
 const TUTORIAL_ICONS: Record<string, Icon> = {
   'first-session': 'terminal',

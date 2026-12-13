@@ -1,0 +1,183 @@
+# Keyboard shortcuts
+
+Every key in kalipso-cli on one page, by where it works. **F1** lists the commands with their keys
+inside kalipso-cli too: type to filter, and Enter runs one wherever its keys belong. The footer's
+**Keys** popover shows the focused pane's.
+
+If Alt keys do nothing, your terminal keeps them: see
+[Troubleshooting](troubleshooting.md#alt-keys-dont-reach-kalipso-cli). A click always works
+meanwhile.
+
+## Everywhere
+
+These work in every pane, including inside the Terminal pane's agents and shells.
+
+| Key | Action |
+|---|---|
+| Alt+← / Alt+→ | Previous / next tab, on into the next pane: Files, Changes, History, the editor's files, the Terminal pane's tabs, and round |
+| Alt+1…9 | The focused pane's first to ninth tab. In the Kalipso window only Alt+1…4, as Alt+5 to Alt+0 switch its themes |
+| Alt+PgUp / Alt+PgDn | Previous / next tab in the focused pane |
+| Alt+T / Alt+W | New / close a tab in the focused pane |
+| Alt+Home / Alt+End | The first tab, in the Files pane / the last tab, in the Terminal pane |
+| Alt+Shift+← / Alt+Shift+→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split it instead |
+| Alt+Z | Zoom the focused pane to full screen, and back |
+| Alt+O | Open another folder: back to the welcome. The footer's **Project** popover has more ways |
+| F1 | Every command, with its keys |
+| Ctrl+Q | Quit. Asks first when files are unsaved or tabs are open |
+
+## Everywhere but the Terminal pane
+
+In the Terminal pane these go to the tab's program.
+
+| Key | Action |
+|---|---|
+| Ctrl+P | Find a file by fuzzy name |
+| Alt+F | Search the project's text |
+| Ctrl+B | Hide / show the Files pane |
+
+## Lists, popovers and prompts
+
+| Key | Action |
+|---|---|
+| ↑/↓, PgUp/PgDn | Move |
+| Typing | Filter the list, in every popover, Ctrl+P, F1 and the welcome |
+| Enter | Pick the row, or run the command |
+| Esc | Close, or cancel |
+| `y` / `n` | Answer a question such as "Quit?" (Esc is no) |
+| Tab | In the Skills popover, turn the skill on or off. In the welcome, complete a folder's path |
+
+## Files tab
+
+| Key | Action |
+|---|---|
+| Enter | Open |
+| ↑/↓ or `k`/`j` | Move |
+| ←/→ or `h`/`l` | Fold / unfold |
+| `n` / `N` | New file / folder |
+| F2 or `r` | Rename |
+| Delete or `d` | Move to the Trash |
+| Shift+Delete | Delete for good |
+| Ctrl+X / Ctrl+C / Ctrl+V | Cut / copy / paste (also `x` / `c` / `p`) |
+| `D` | Duplicate |
+| `y` / `Y` | Copy the relative / full path |
+| Alt+K | Mention in Claude's prompt |
+| `O` | Open the folder in the file manager |
+| `t` | Open a terminal tab in the folder |
+| Space | Pick or unpick the row |
+| Shift+↑/↓ | Pick the rows you move over |
+| Ctrl+A | Pick every row |
+| Esc | Unpick, and forget what was cut |
+| `C` | Collapse all folders |
+| `.` | Hide / show dotfiles and gitignored files |
+| `R` | Refresh |
+| Shift+← / Shift+→, Tab / Shift+Tab | Previous / next tab of the Files pane |
+
+More in [Files pane](files.md).
+
+## Changes tab
+
+| Key | Action |
+|---|---|
+| Enter or click | Show the diff against HEAD, or open the file if it's new |
+| `o` | Open the file |
+| Space / `a` | Choose a file / all files, or none |
+| `c` | Commit, with messages Claude writes |
+| `b` | Compare two branches |
+| `P` | Open a pull request |
+| `r` | Have Claude review the changes |
+| `R` | Reload |
+
+While comparing two branches:
+
+| Key | Action |
+|---|---|
+| Enter or click | Show the commit, or how the file changed |
+| `p` | Cherry-pick the commit onto the current branch |
+| `g` | Take the file as it is on the compared branch |
+| `P` / `r` | Pull request / review for these branches |
+| Esc | Back to the uncommitted changes |
+
+## History tab
+
+| Key | Action |
+|---|---|
+| Enter or click | Show the commit and its diff |
+| `c` | Check out a branch on the commit, or the commit |
+| `b` | Make a branch at the commit and switch to it |
+| `t` | Tag the commit |
+| `p` | Cherry-pick the commit |
+| `v` | Revert the commit |
+| `x` | Reset the current branch to the commit |
+| `y` | Copy the commit's full hash |
+| `/` / `n` | Find a commit / the next one |
+| `a` | Every branch, or only the current one |
+| `r` | Have Claude review the commit |
+| `R` | Reload |
+
+More in [Git](git.md).
+
+## Editor
+
+| Key | Action |
+|---|---|
+| Ctrl+S | Save |
+| Alt+T | New untitled file |
+| Ctrl+Z / Ctrl+Y | Undo / redo (also Ctrl+Shift+Z) |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste: the line, when nothing is selected |
+| Ctrl+A | Select all |
+| Shift+motion | Select |
+| Ctrl+← / Ctrl+→ | Move by word |
+| Home / End | Line start (first non-blank, then column 0) / end |
+| Ctrl+Home / Ctrl+End | File start / end |
+| Ctrl+Backspace / Ctrl+Delete | Delete a word back / forward |
+| Tab / Shift+Tab | Indent / outdent |
+| Ctrl+F, F3 / Shift+F3 | Find, next / previous match |
+| Ctrl+G | Go to line |
+| Ctrl+R | Reload from disk |
+| F12 / Shift+F12 | Go to definition / back |
+| F8 | Next problem |
+| Ctrl+K | Ask Claude, or have it edit or fix |
+| Alt+K | Mention the file and selected lines in Claude's prompt |
+| Alt+V | Markdown or SVG preview, or its code |
+
+In the Ctrl+K popover:
+
+| Key | Action |
+|---|---|
+| Enter | Send |
+| Tab | Switch between Ask and Edit |
+| Alt+K | Carry the thread on in a Claude Code tab |
+| Esc | Close, and stop Claude |
+
+With suggestions on, Tab takes one and Esc puts it away. A `(proposed)` tab from Claude Code is
+accepted with Ctrl+S and rejected with Alt+W. More in [Editor](editor.md).
+
+## Terminal pane
+
+| Key | Action |
+|---|---|
+| Alt+T | New tab: then 1 terminal, 2 Claude Code, 3 Codex, 4 Antigravity CLI, 5 OpenCode, 6 Copilot CLI, 7 Aider, 8 Qwen Code, 9 Cursor CLI, a Amp, b Crush, c Goose, d Droid |
+| Shift+← / Shift+→ | Previous / next tab |
+| Alt+S | Scroll mode: ↑/↓, PgUp/PgDn, Home/End. Esc or `q` leaves |
+| Shift+Enter | New line in the prompt, where the terminal tells it from Enter. Elsewhere Ctrl+J |
+
+Every other key goes to the tab's program. More in [Coding agents](agents.md).
+
+In the shell that the **Project** popover's "Switch from a shell" opens, `cd` anywhere, then
+**Ctrl+O** reopens Kalipso in that folder. See [The footer](cli.md#the-footer).
+
+## The Kalipso window
+
+The desktop program adds keys of its own. The splits and tabs are also in F1, and the splits in the
+**Layout** popover.
+
+| Key | Action |
+|---|---|
+| Alt+Shift+↑ / Alt+Shift+↓ / Alt+Shift+← / Alt+Shift+→ | Split: a terminal above, below, left or right of Kalipso |
+| Alt+↑ / Alt+↓ | The split above or below. Alt+←/→ walk on into the splits beside Kalipso |
+| Ctrl+Shift+T | A new project tab, on the welcome |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (also Ctrl+PgDn / Ctrl+PgUp) |
+| Alt+5 … Alt+0 | Its themes |
+
+More in [Kalipso desktop](desktop.md#keys-and-themes) and the
+[wezterm-config README](https://github.com/alexcolls/wezterm-config#keybindings).
