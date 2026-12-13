@@ -9,8 +9,10 @@ It keeps its own copy of WezTerm and its config, so a WezTerm you already use is
 
 ## Launching
 
-- From your applications menu or Start menu. It reopens the project you worked in last, with its
-  files and tabs, or the first time shows the welcome, to pick a folder or read the tutorials.
+- From your applications menu or Start menu. It reopens the tabs it had when it closed, in the same
+  order: each project with its files and tabs, and each shell in its folder. With none kept, it
+  reopens the project you worked in last, or the first time shows the welcome, to pick a folder or
+  read the tutorials.
 - From a shell: `kalipso [directory]`. It opens a new window there and gives the shell its prompt back.
 
 When kalipso-cli installs an update, it closes the window and opens a new one, from the new version,
@@ -27,7 +29,8 @@ repository one key away. The tutorial
 
 **Ctrl+Shift+T**, the tab bar's **+**, or **New project tab** in the footer's **Project ▴** popover
 opens a new tab on the welcome: pick the project there. **New window** in the same popover opens it in a
-window of its own instead.
+window of its own instead. For a plain shell in the tab, with no project, press **Ctrl+T** on the
+welcome or pick its **Terminal** row.
 
 The tab bar shows up once there are two tabs. Each tab shows its number and its project, such as
 `1: tides` and `2: harbor`.
@@ -61,11 +64,16 @@ F1 has "Next project tab" and "Previous project tab" too.
 
 ### Close one, and come back to it
 
-**Ctrl+Q** in a project quits its kalipso-cli, after asking if tabs are open, and its tab closes. The
-window closes with its last tab.
+**Ctrl+Q** in a project, with other tabs open, asks what to quit:
 
-Each project saves its own session, its open files and Terminal tabs, as it goes. Kalipso reopens the
-project you worked in last, and the others are at the top of the welcome's list, a Ctrl+Shift+T away.
+- **This tab**: its kalipso-cli quits, after asking if Terminal tabs are open, and its tab closes.
+  Kalipso won't reopen it, and it stays at the top of the welcome's list, a Ctrl+Shift+T away.
+- **Kalipso, all its tabs**: the window closes with every tab, asking first only if a project has
+  unsaved files.
+
+Each project saves its own session, its open files and Terminal tabs, as it goes. However the window
+closes, with Ctrl+Q, its last tab or its close button, Kalipso reopens the tabs it had, each project
+with its session. Starting it in a folder, as `kalipso ~/code/app` does, opens just that one.
 
 ## Keys and themes
 

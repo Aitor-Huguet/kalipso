@@ -23,7 +23,7 @@ These work in every pane, including inside the Terminal pane's agents and shells
 | Alt+Z | Zoom the focused pane to full screen, and back |
 | Alt+O | Open another folder: back to the welcome. The footer's **Project** popover has more ways |
 | F1 | Every command, with its keys |
-| Ctrl+Q | Quit. Asks first when files are unsaved or tabs are open |
+| Ctrl+Q | Quit. Asks first when files are unsaved or tabs are open. In the Kalipso window with other tabs, asks whether to quit this tab or all of them |
 
 ## Everywhere but the Terminal pane
 
