@@ -14,7 +14,7 @@ It is two separate programs that work well together.
 | **kalipso-cli** | A VS Code/Cursor-style IDE that runs entirely in a terminal: project files, git changes and history, an editor, and a pane of agent sessions, as many as you like: [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex), ten other coding agents' CLIs and plain terminals. | Linux x86_64, Apple silicon macOS, Windows through WSL |
 
 ```
-┌ 1 Files ┬ 2 Editor ────────┬ 3 Terminal ─────────────────────┐
+┌ 1 Files ┬ 2 Editor ────────┬ 3 Terminal ──────────────────────┐
 │         │                  │ 1 claude  2 claude  3 codex  4 … │
 │         │                  │ > _                              │
 │         │                  │                                  │
