@@ -115,8 +115,7 @@ ${scripts}
 ${o.body}
 ${o.bodyClass === 'docs' ? '' : siteFooter(f, root)}
 <footer class="foot">
-  <span class="btns">${f.footer.map(footerButton).join('')}</span>
-  ${o.bodyClass === 'docs' ? '<button data-cmd="files" class="narrow">Files</button><button data-cmd="term" class="narrow">Terminal</button>' : ''}
+  <span class="btns">${o.bodyClass === 'docs' ? '<button data-cmd="files" class="narrow">Files</button><button data-cmd="term" class="narrow">Terminal</button>' : ''}${f.footer.map(footerButton).join('')}</span>
   <span class="ticker" id="ticker" aria-live="off"></span>
   <button class="branch" data-pop="git" aria-haspopup="true">⎇ main</button>
   <button class="ver" data-pop="kalipso" aria-haspopup="true" title="Kalipso: version and updates"><span id="ver">v${f.version}</span> <i>▴</i></button>
