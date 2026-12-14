@@ -167,7 +167,7 @@ fn main() -> ExitCode {
         result
     });
     let result = result.and_then(|next| match next {
-        Some((root, (Some(resume), _))) => update::reopen(&root, resume),
+        Some((root, (Some(resume), _))) => Err(update::reopen(&root, resume)),
         Some((_, (None, Some(folder)))) => Err(welcome::reexec(folder.as_deref())),
         _ if shell => Err(welcome::shell()),
         _ => Ok(()),

@@ -449,6 +449,18 @@ for _, key in ipairs(config.keys) do
     key.action = rename
   end
 end
+-- Ctrl+Shift+C copies WezTerm's own selection, a Shift+drag over kalipso-cli or any drag in a
+-- shell. With none it leaves the clipboard alone: WezTerm would copy an empty one over what
+-- kalipso-cli copied when its drag ended.
+table.insert(config.keys, {
+  key = 'c',
+  mods = 'CTRL|SHIFT',
+  action = wezterm.action_callback(function(window, pane)
+    if window:get_selection_text_for_pane(pane) ~= '' then
+      window:perform_action(act.CopyTo 'Clipboard', pane)
+    end
+  end),
+})
 -- What the project's agents are doing, from KALIPSO_AGENTS, which counts its Terminal tabs that
 -- wait on an answer, work, are done and failed: an icon for the rest, ✗, ● or ✓, then a chip
 -- counting those that wait, ?2 for two. Returns them as format items, and their width.
