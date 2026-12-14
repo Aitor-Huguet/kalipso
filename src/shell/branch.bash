@@ -1,6 +1,8 @@
 # kalipso-cli's: the git branch after the directory in the prompt, for wherever the shell is. It
 # runs from PROMPT_COMMAND before each prompt. Prompts that show git already, or no directory,
 # are left as they are.
+# x and Enter closes the terminal, unless x is something of yours already.
+type x >/dev/null 2>&1 || alias x=exit
 # The branch, or the commit when there's none: symbolic-ref fails with 1 there, and with 128
 # outside a repository.
 _kalipso_b=$(command git --no-optional-locks symbolic-ref --short -q HEAD 2>/dev/null)

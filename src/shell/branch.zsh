@@ -2,6 +2,9 @@
 # Sourced last, after the user's own startup files. Prompts that show git already, or no
 # directory, are left as they are.
 
+# x and Enter closes the terminal, unless x is something of yours already.
+whence x >/dev/null || alias x=exit
+
 # The prompt's directory, as zsh writes it (%~, %/, %d, %c, %C, %., %3~ or %(6~.…)), the styles
 # right after it and the bracket that may close it.
 _kalipso_dir='(%\([0-9]*~[^)]*\)|%-?[0-9]*[~/dcC.])((%[bBfuUsSkK]|%[FK]\{[^}]*\}|%\{[^%]*%\})*)(\]?)'
