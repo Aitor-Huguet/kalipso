@@ -169,6 +169,7 @@ Inside the open file, Ctrl+F finds text and Ctrl+G goes to a line. See [Editor](
 ## Copying
 
 Drag in the Terminal pane to copy what's on screen, or use Claude Code's `/copy` for the whole last reply.
+While the text is highlighted, Ctrl+C copies it rather than interrupt the program; any other key puts it away.
 kalipso-cli captures the mouse, so hold Shift for your terminal's own selection, which runs across all
 panes. In the editor, Ctrl+C copies the selection, or the line.
 

@@ -136,8 +136,8 @@ modes.
 Enter.
 
 **The mouse:** the wheel scrolls, and programs that read the mouse, like Claude Code, scroll
-themselves. Dragging selects text and copies it when you let go; Claude Code's `/copy` copies its
-whole last reply. A click on a link opens it in your browser. Hold Shift for your terminal's own
+themselves. Dragging selects text and copies it when you let go, and Ctrl+C copies it again while it's
+highlighted rather than interrupt the program; Claude Code's `/copy` copies its whole last reply. A click on a link opens it in your browser. Hold Shift for your terminal's own
 selection, which runs across all panes.
 
 ## Models
