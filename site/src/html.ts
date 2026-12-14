@@ -24,6 +24,8 @@ export type Facts = {
   effort: string;
   skills: { label: string; call: string }[];
   stats: [string, string, string][];
+  /** The Stats popover's tabs: Repo's rows, then tabs of small charts. */
+  statsTabs: string[];
 };
 export type Page = {
   url: string; // relative to the site root, like "docs/cli/"
@@ -205,8 +207,8 @@ function popovers(f: Facts, root: string, docs: boolean) {
   const row = (name: string, keys: string, attrs: string, on?: boolean, radio = false) =>
     `<button class="row${on ? ' on' : ''}" role="${on === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}"${on === undefined ? '' : ` aria-checked="${on}"`}${attrs}><i aria-hidden="true">✓</i><span>${esc(name)}</span>${keys ? `<em>${esc(keys)}</em>` : ''}</button>`;
   const go = (href: string) => ` data-go="${href.startsWith('http') ? href : root + href}"`;
-  const pop = (id: string, title: string, rows: string[]) =>
-    `<div class="pop" id="pop-${id}" role="menu" aria-label="${esc(title)}" hidden><b class="ptitle" aria-hidden="true">${esc(title)}</b><div class="scroll">${rows.join('')}</div><b class="pfilter" hidden></b></div>`;
+  const pop = (id: string, title: string, rows: string[], tabs = '') =>
+    `<div class="pop" id="pop-${id}" role="menu" aria-label="${esc(title)}" hidden><b class="ptitle" aria-hidden="true">${esc(title)}</b>${tabs}<div class="scroll">${rows.join('')}</div><b class="pfilter" hidden></b></div>`;
   const keysOf = (name: string) => f.commands.find((c) => c.name === name)?.keys ?? '';
   /** A row for one of kalipso-cli's commands, which must still exist. */
   const command = (name: string, attrs: string) => {
@@ -265,6 +267,7 @@ function popovers(f: Facts, root: string, docs: boolean) {
       'stats',
       'Stats: kalipso',
       f.stats.map(([label, value, href]) => row(label.padEnd(13) + value, '', go(href))),
+      statsTabs(f.statsTabs),
     ),
     kalipso: pop('kalipso', `Kalipso v${f.version}`, [
       row(t.AUTO_UPDATE, '', go('docs/installation/#updates'), true),
@@ -275,6 +278,17 @@ function popovers(f: Facts, root: string, docs: boolean) {
   const missing = f.footer.filter((b) => b.pop && !pops[b.pop]);
   if (missing.length) throw new Error(`kalipso-cli's footer has ${missing.map((b) => b.label).join(', ')}, which the site's doesn't: add its popover to popovers() in site/src/html.ts.`);
   return Object.values(pops).join('\n');
+}
+
+/** The tabs of charts main.ts can measure in a browser, after Repo's rows. */
+const CHART_TABS = ['Machine', 'Kalipso'];
+
+/** The Stats popover's tab row, and the room for its charts. */
+function statsTabs(tabs: string[]) {
+  const unknown = tabs.slice(1).filter((t) => !CHART_TABS.includes(t));
+  if (unknown.length) throw new Error(`kalipso-cli's Stats popover has ${unknown.join(', ')}, which the site's doesn't: add its charts to main.ts and CHART_TABS in site/src/html.ts.`);
+  const row = tabs.map((t, i) => `<button role="tab" aria-selected="${i === 0}"${i === 0 ? ' class="on"' : ''} data-stab="${t}">${t}</button>`).join('');
+  return `<div class="ptabs" role="tablist" aria-label="Stats">${row}</div><div class="tiles" hidden></div>`;
 }
 
 /** Docs and tutorials: the three panes of kalipso-cli. */

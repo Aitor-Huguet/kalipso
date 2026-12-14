@@ -197,6 +197,22 @@ kbd {
 .pop .row:focus, .pop .row:focus i { background: var(--accent); color: var(--c0); outline: 0; }
 .pop .pfilter { position: absolute; bottom: 0; left: 1.5ch; transform: translateY(50%); padding: 0 .6ch; background: var(--c0); color: var(--muted); font-weight: 400; }
 .pop.none .scroll::before { content: 'nothing matches'; display: block; padding: .1rem 2ch; color: var(--muted); }
+/* Stats' tabs and charts, as kalipso-cli's 20×8 tiles: the title on a rounded border, the value
+   now and what it is, then a bar a second, the newest on the right. */
+.pop .ptabs { padding: 0 1.2ch .45rem 2ch; font-size: inherit; }
+.pop .ptabs > .on:focus { outline: 0; }
+.pop .ptabs > .on { background: var(--accent); color: var(--c0); }
+.pop.charts .scroll, .pop:not(.charts) .tiles { display: none; }
+.tiles { display: flex; flex-wrap: wrap; gap: .75rem .6ch; width: calc(60ch + 1.2ch); max-width: 100%; padding: .5rem 1.2ch 0 2ch; box-sizing: content-box; }
+.tile { position: relative; width: 20ch; box-sizing: border-box; padding: .55rem calc(1ch - 1px) .4rem; border: 1px solid var(--muted); border-radius: 8px; }
+.tile b { position: absolute; top: 0; left: 1ch; transform: translateY(-50%); padding: 0 .5ch; background: var(--c0); line-height: 1.2; }
+.tile p { display: flex; justify-content: space-between; gap: 1ch; margin: 0; white-space: nowrap; }
+.tile strong { color: var(--accent); }
+.tile span, .tiles .wait, .tiles .note { color: var(--muted); }
+.tile pre, .tile .bars { height: 5lh; margin: 0; font: inherit; }
+.tile .bars { display: flex; justify-content: flex-end; align-items: flex-end; }
+.tile .bars i { flex: none; width: 1ch; min-height: 1px; background: var(--accent); }
+.tiles .wait, .tiles .note { flex-basis: 100%; margin: 0; }
 .caps i { font-style: normal; color: var(--muted); }
 
 .palette {
