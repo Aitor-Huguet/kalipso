@@ -14,3 +14,25 @@ fn only_a_higher_plain_version_is_newer() {
     assert!(!newer("releases", "0.5.0"), "no release yet");
     assert!(!newer("", "0.5.0"));
 }
+
+#[test]
+fn an_answer_in_one_tab_stands_for_the_others() {
+    let config = crate::test_support::dir("update-answer").join("config.json");
+    let before = SystemTime::now() - Duration::from_secs(1);
+    assert!(!answered(&config, "v9.0.0", before), "nothing answered yet");
+    answer(&config, "v9.0.0");
+    assert!(answered(&config, "v9.0.0", before));
+    assert!(
+        answered(&config, "v9.0.0", answers_since()),
+        "a no lasts the hour"
+    );
+    assert!(
+        !answered(&config, "v9.1.0", before),
+        "a newer release asks again"
+    );
+    let after = SystemTime::now() + Duration::from_secs(1);
+    assert!(
+        !answered(&config, "v9.0.0", after),
+        "asking again later isn't answered"
+    );
+}
