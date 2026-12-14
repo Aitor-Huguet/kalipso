@@ -50,7 +50,7 @@ bind -n M-Down  if -F '#{==:#{pane_current_command},kalipso-cli}' 'send-keys M-D
 ## Ctrl+P, Ctrl+B or Alt+F do nothing
 
 In the Terminal pane they belong to the tab's program: Ctrl+P is Claude Code's, Ctrl+B runs its
-command in the background. Move to the Files pane or the editor first (Alt+← or a click), or use
+command in the background. Move to the Explorer or the editor first (Alt+← or a click), or use
 the footer's **Find** and **Search** buttons, which work from anywhere.
 
 ## Shift+Enter sends the message instead of a new line

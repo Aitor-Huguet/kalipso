@@ -21,7 +21,7 @@ These work in every pane, including inside the Terminal pane's agents and shells
 | Alt+Shift+T | Reopen the tab closed last there: a file at its cursor, a Claude tab with its conversation, a terminal in its folder |
 | Alt+Shift+D | Duplicate the focused tab: a copy of its file beside it, or the same program in a new tab |
 | Alt+Shift+R | Rename the focused tab: its file, or a Terminal tab's name |
-| Alt+Home / Alt+End | The first tab, in the Files pane / the last tab, in the Terminal pane |
+| Alt+Home / Alt+End | The first tab, in the Explorer / the last tab, in the Terminal pane |
 | Alt+Shift+← / Alt+Shift+→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split it instead |
 | Alt+Z | Zoom the focused pane to the whole window, and back |
 | Alt+O | Open another folder: back to the welcome. The footer's **Project** popover has more ways |
@@ -36,7 +36,7 @@ In the Terminal pane these go to the tab's program.
 |---|---|
 | Ctrl+P | Find a file by fuzzy name |
 | Alt+F | Search the project's text |
-| Ctrl+B | Hide / show the Files pane |
+| Ctrl+B | Hide / show the Explorer |
 
 ## Lists, popovers and prompts
 
@@ -93,9 +93,9 @@ closes it. More in [Editor](editor.md#tabs), [Coding agents](agents.md#opening-a
 | `C` | Collapse all folders |
 | `.` | Hide / show dotfiles and gitignored files |
 | `R` | Refresh |
-| Shift+← / Shift+→, Tab / Shift+Tab | Previous / next tab of the Files pane |
+| Shift+← / Shift+→, Tab / Shift+Tab | Previous / next tab of the Explorer |
 
-More in [Files pane](files.md).
+More in [Explorer](files.md).
 
 ## Changes tab
 
