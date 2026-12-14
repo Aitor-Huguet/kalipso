@@ -246,13 +246,18 @@ pub fn wait_until(what: &str, done: impl Fn() -> bool) {
     }
 }
 
-/// The only lock file in `dir`, once it's there: its port and what it says.
+/// The only lock file in `dir`, once it's there: its port and what it says. Like Claude, it
+/// reads only `*.lock`, never the file Kalipso writes before renaming it into place.
 pub fn lock_file(dir: &Path) -> (u16, Value, PathBuf) {
     let deadline = Instant::now() + WAIT;
     loop {
         let locks: Vec<PathBuf> = fs::read_dir(dir)
-            .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
-            .unwrap_or_default();
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "lock"))
+            .collect();
         if let [lock] = locks.as_slice() {
             let info = serde_json::from_str(&fs::read_to_string(lock).unwrap()).unwrap();
             let port = lock.file_stem().unwrap().to_str().unwrap().parse().unwrap();

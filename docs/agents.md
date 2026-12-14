@@ -55,6 +55,16 @@ Drag a tab onto another to put it there. A double click names a tab, in place of
 title (`3 server`, say); an empty name gives the title back. The name is saved with the session,
 so it comes back when the project reopens.
 
+A right-click on a tab opens its menu, with each row's keys on the right:
+
+| Row | Keys | What it does |
+|---|---|---|
+| New tab | Alt+T | A new tab that asks what to run |
+| Reopen the tab closed last | Alt+Shift+T | The tab closed last, or whose program ended, with its name: a Claude tab resumes its conversation, and a terminal starts in the folder it was in |
+| Duplicate | Alt+Shift+D | The same program in a new tab, as Windows Terminal duplicates one: a terminal in the same folder, Claude Code with a new conversation |
+| Rename | Alt+Shift+R | Names the tab, as a double click does |
+| Close | Alt+W | Closes the tab and stops its program |
+
 ### What each agent is doing
 
 A mark at the end of each tab says what its agent is doing, so you can leave one working and see
@@ -110,6 +120,7 @@ Every key goes to the tab's program except the [global keys](cli.md#global-keys)
 | Shift+←/→ | Previous / next tab in the pane |
 | Alt+1…9 | The first to ninth tab (Alt+1…4 in the Kalipso window, whose Alt+5…0 switch themes) |
 | Alt+T / Alt+W | New tab / close the tab |
+| Alt+Shift+T / Alt+Shift+D / Alt+Shift+R | Reopen the tab closed last / duplicate the tab / rename it |
 | Alt+S | Scroll mode: ↑/↓, PgUp/PgDn and Home/End move back through the tab's last 10,000 lines, or scroll a full-screen program such as Claude Code. Esc or `q` leaves |
 
 So Ctrl+P, Ctrl+B and Alt+F belong to the agent here, not to Kalipso. Alt+T is Kalipso's new tab,

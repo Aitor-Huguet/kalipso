@@ -57,7 +57,7 @@ Ctrl+Shift+Tab  The previous one
 Ctrl+Shift+1  Tab 1, on a US keyboard. Up to Ctrl+Shift+8, and Ctrl+Shift+9 is the last
 ```
 
-A click on a tab in the tab bar works too.
+A click on a tab in the tab bar works too, and dragging a tab onto another puts it there.
 
 ## Close a project
 
@@ -71,4 +71,4 @@ Each project keeps its own session. Open it again from the welcome, where your r
 the top, and its files and tabs come back as you left them. More in
 [Several projects in one window](../desktop.md#several-projects-in-one-window).
 
-That's the tour. **F1** lists every command, with its keys, whenever you forget one.
+Next: [Tab menus](08-tab-menus.md), to reopen, duplicate and rename tabs with a right-click.

@@ -13,19 +13,25 @@ use serde_json::Value;
 use crate::app::Event;
 
 /// The footer's labels, Yahoo's symbols and what they are, in the footer's order.
-pub const SYMBOLS: [(&str, &str, &str); 19] = [
+pub const SYMBOLS: [(&str, &str, &str); 27] = [
     ("VIX", "^VIX", "CBOE volatility index"),
     ("SP500", "^GSPC", "S&P 500"),
     ("NASDAQ", "^IXIC", "Nasdaq Composite"),
+    ("RUT", "^RUT", "Russell 2000"),
     ("DAX", "^GDAXI", "DAX"),
     ("STOXX50", "^STOXX50E", "Euro Stoxx 50"),
+    ("FTSE", "^FTSE", "FTSE 100"),
     ("NIKKEI", "^N225", "Nikkei 225"),
+    ("HSI", "^HSI", "Hang Seng"),
+    ("NIFTY", "^NSEI", "Nifty 50"),
     ("US10Y", "^TNX", "US 10-year Treasury yield"),
     ("DXY", "DX-Y.NYB", "US dollar index"),
     ("GOLD", "GC=F", "Gold futures"),
     ("SILVER", "SI=F", "Silver futures"),
+    ("COPPER", "HG=F", "Copper futures"),
     ("OIL", "CL=F", "WTI crude oil futures"),
     ("BRENT", "BZ=F", "Brent crude oil futures"),
+    ("NATGAS", "NG=F", "Natural gas futures"),
     ("BTC", "BTC-USD", "Bitcoin in US dollars"),
     ("ETH", "ETH-USD", "Ether in US dollars"),
     ("SOL", "SOL-USD", "Solana in US dollars"),
@@ -33,6 +39,8 @@ pub const SYMBOLS: [(&str, &str, &str); 19] = [
     ("EUR", "EURUSD=X", "EUR/USD"),
     ("AUD", "AUDUSD=X", "AUD/USD"),
     ("JPY", "JPY=X", "USD/JPY"),
+    ("CHF", "CHF=X", "USD/CHF"),
+    ("CNY", "CNY=X", "USD/CNY"),
 ];
 pub const EVERY: Duration = Duration::from_secs(60);
 
@@ -164,32 +172,42 @@ fn now() -> u64 {
     (SystemTime::now().duration_since(UNIX_EPOCH)).map_or(0, |time| time.as_secs())
 }
 
+/// Yahoo's answer for every symbol, or `None` if any request failed. Yahoo takes at most 20
+/// symbols a request, so it asks in batches and joins their results.
 fn fetch(timeframe: usize) -> Option<Value> {
-    let symbols: Vec<_> = SYMBOLS.iter().map(|(_, symbol, _)| *symbol).collect();
-    let url = format!(
-        "https://query1.finance.yahoo.com/v7/finance/spark?{}&symbols={}",
-        TIMEFRAMES[timeframe].2,
-        symbols.join(",").replace('^', "%5E")
-    );
-    // Yahoo answers 429 to curl's own user agent, and now and then 500 to a request that works
-    // a second later: curl tries twice more.
-    let out = Command::new("curl")
-        .args([
-            "-fsS",
-            "-m",
-            "10",
-            "--retry",
-            "2",
-            "-A",
-            "Mozilla/5.0",
-            &url,
-        ])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    out.status.success().then_some(())?;
-    serde_json::from_slice(&out.stdout).ok()
+    let mut results = Vec::new();
+    for batch in SYMBOLS.chunks(20) {
+        let symbols: Vec<_> = batch.iter().map(|(_, symbol, _)| *symbol).collect();
+        let url = format!(
+            "https://query1.finance.yahoo.com/v7/finance/spark?{}&symbols={}",
+            TIMEFRAMES[timeframe].2,
+            symbols.join(",").replace('^', "%5E")
+        );
+        // Yahoo answers 429 to curl's own user agent, and now and then 500 to a request that
+        // works a second later: curl tries twice more.
+        let out = Command::new("curl")
+            .args([
+                "-fsS",
+                "-m",
+                "10",
+                "--retry",
+                "2",
+                "-A",
+                "Mozilla/5.0",
+                &url,
+            ])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        out.status.success().then_some(())?;
+        let mut json: Value = serde_json::from_slice(&out.stdout).ok()?;
+        let Value::Array(batch) = json["spark"]["result"].take() else {
+            return None;
+        };
+        results.extend(batch);
+    }
+    Some(serde_json::json!({ "spark": { "result": results } }))
 }
 
 /// The quotes in Yahoo's answer, in [`SYMBOLS`]' order, open or not at unix time `now`, with

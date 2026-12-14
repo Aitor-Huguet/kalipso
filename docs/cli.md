@@ -57,7 +57,7 @@ The project's name sits in the middle of the editor's top border.
 Below the panes is a one-row footer of buttons: **Find** and **Search** run their command, and those
 with a ▴ open a popover above them with that button's commands and settings. Arrows, Enter or a click
 pick a row, and Esc or a click outside closes it. A setting stays open so you can try another; a ✓
-marks the current one.
+marks the current one. A row that runs a command shows its keys at the end, as a keycap.
 
 - **Project**: switch projects and make new ones. "Switch from a shell" opens a real shell in
   the project: `cd` anywhere (`cd ../other`, `cd ~/code/app`), then Ctrl+O, or a click on the
@@ -87,9 +87,10 @@ marks the current one.
 
 ### Market quotes
 
-Next come market quotes: the VIX, S&P 500, Nasdaq, DAX, Euro Stoxx 50, Nikkei 225, the US 10-year
-Treasury yield, the US dollar index, gold, silver, WTI and Brent oil, bitcoin, ether, Solana, and the
-pound, euro, Australian dollar and yen against the US dollar. Each has its last price and its change
+Next come market quotes: the VIX, S&P 500, Nasdaq, Russell 2000, DAX, Euro Stoxx 50, FTSE 100,
+Nikkei 225, Hang Seng, Nifty 50, the US 10-year Treasury yield, the US dollar index, gold, silver,
+copper, WTI and Brent oil, natural gas, bitcoin, ether, Solana, the pound, euro and Australian
+dollar against the US dollar, and the US dollar against the yen, Swiss franc and yuan. Each has its last price and its change
 with ▲ or ▼, in green or red. A market outside its session has a gray price, and all of them turn
 gray when Yahoo Finance hasn't answered for a few minutes. Quotes that don't fit take turns. A
 message, or the keys of a mode such as Alt+S scroll mode, shows in their place.
@@ -134,6 +135,7 @@ in [Keyboard shortcuts](keys.md).
 | Ctrl+B | Hide / show the Files pane (not in the Terminal pane, where it goes to the tab's program). Going to Files shows it |
 | F1 | Every command, with its keys |
 | Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus. In the Terminal pane, the new tab asks which agent or shell to run; in the editor it's a new file |
+| Alt+Shift+T / Alt+Shift+D / Alt+Shift+R | Reopen the tab closed last / duplicate the focused tab / rename it, in the editor or the Terminal pane. A right-click on a tab has them too: see [Tab menus](keys.md#tab-menus) |
 | Alt+PgUp / Alt+PgDn | Previous / next tab |
 | Alt+O | Open another folder: back to the welcome. With a tab open or unsaved changes, it asks first |
 | Alt+Home / Alt+End | The first tab (Files) / the last tab of the Terminal pane |
