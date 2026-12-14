@@ -106,6 +106,9 @@ fn home() -> PathBuf {
 /// Runs the latest installer in the background and sends `Event::Installed`. The Kalipso
 /// program's installer if it's installed, as it brings kalipso-cli too.
 pub fn install(tx: SyncSender<Event>) {
+    if cfg!(test) {
+        return; // Tests mustn't install over the user's Kalipso.
+    }
     thread::spawn(move || {
         let script = if home().join(".local/bin/kalipso").is_symlink() {
             "install.sh"
