@@ -3894,7 +3894,7 @@ impl App {
                     KeyCode::Enter => return self.choose(),
                     KeyCode::Tab => return self.toggle_skill(),
                     KeyCode::Left | KeyCode::Right => {
-                        return self.step_timeframe(key.code == KeyCode::Right);
+                        return self.step_tab(key.code == KeyCode::Right);
                     }
                     KeyCode::Up => *selected = selected.saturating_sub(1),
                     KeyCode::Down => *selected = (*selected + 1).min(last),
@@ -3921,20 +3921,36 @@ impl App {
         }
     }
 
-    /// ← or → in the Markets popover: the timeframe before or after, if there is one.
-    fn step_timeframe(&mut self, later: bool) {
-        if let Some(Modal::Pick {
-            then: Then::Popover(Popover::Markets),
-            ..
-        }) = self.modal
-        {
-            let timeframe = match later {
-                true => Some(self.timeframe + 1),
-                false => self.timeframe.checked_sub(1),
-            };
-            if let Some(timeframe) = timeframe {
-                self.change_timeframe(timeframe);
-            }
+    /// ← or → in a popover with tabs: the tab before or after, if there is one.
+    fn step_tab(&mut self, later: bool) {
+        let now = match self.popover() {
+            Some(Popover::Markets) => self.timeframe,
+            _ => return,
+        };
+        let tab = match later {
+            true => Some(now + 1),
+            false => now.checked_sub(1),
+        };
+        if let Some(tab) = tab {
+            self.pick_tab(tab);
+        }
+    }
+
+    /// A popover's tab `tab`: the Markets popover's timeframe.
+    fn pick_tab(&mut self, tab: usize) {
+        if self.popover() == Some(Popover::Markets) {
+            self.change_timeframe(tab);
+        }
+    }
+
+    /// The footer popover that's open, if one is.
+    fn popover(&self) -> Option<Popover> {
+        match self.modal {
+            Some(Modal::Pick {
+                then: Then::Popover(kind),
+                ..
+            }) => Some(kind),
+            _ => None,
         }
     }
 
@@ -4066,7 +4082,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.needs_draw = true;
                 if let Some(tab) = tab {
-                    return self.change_timeframe(tab);
+                    return self.pick_tab(tab);
                 }
                 if let Some(row) = row {
                     *selected = row;

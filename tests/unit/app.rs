@@ -670,7 +670,7 @@ fn the_markets_tabs_pick_the_timeframe_of_the_changes() {
     let footer = row_text(&render(&mut app, 220, 30), 29);
     assert!(footer.contains(" MN BTC 48,111.61 ▼2.99% "), "{footer}");
     for _ in 0..20 {
-        app.step_timeframe(false);
+        app.step_tab(false);
     }
     assert_eq!(label(&app), "MN", "only in the Markets popover");
     app.run_command(commands::popover_command(Popover::Markets));
