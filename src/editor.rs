@@ -393,6 +393,29 @@ impl Buffer {
         self.sealed = true;
     }
 
+    /// Selects the word, spaces or symbols at `pos`, as a double click does: the run of one
+    /// class around the character there, or before it at the end of the line.
+    pub fn select_word(&mut self, pos: Pos) {
+        let pos = self.clamp(pos);
+        let line = &self.lines[pos.line];
+        let (before, after) = line.split_at(pos.col);
+        let Some(class) = (after.chars().next())
+            .or_else(|| before.chars().next_back())
+            .map(class_of)
+        else {
+            return self.set_cursor(pos, false);
+        };
+        let start = (before.char_indices().rev())
+            .take_while(|&(_, c)| class_of(c) == class)
+            .last()
+            .map_or(pos.col, |(i, _)| i);
+        let end = (after.char_indices())
+            .find(|&(_, c)| class_of(c) != class)
+            .map_or(line.len(), |(i, _)| pos.col + i);
+        self.set_cursor(Pos { col: start, ..pos }, false);
+        self.set_cursor(Pos { col: end, ..pos }, true);
+    }
+
     fn left(&self, pos: Pos) -> Pos {
         if pos.col > 0 {
             Pos {
@@ -1520,6 +1543,8 @@ pub struct Editor {
     dragging: Option<usize>,
     /// The tabs clicked, for a double click to rename a file.
     clicks: Clicks<usize>,
+    /// The places clicked in the text, by tab, for a double click to select a word.
+    text_clicks: Clicks<(usize, Pos)>,
     /// The files whose tabs closed, each at its cursor, the last last: for Alt+Shift+T.
     closed: Vec<(PathBuf, Pos)>,
 }
@@ -2139,7 +2164,11 @@ impl Editor {
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 let pos = position(doc);
-                doc.buf.set_cursor(pos, false);
+                if self.text_clicks.double((self.active, pos)) {
+                    doc.buf.select_word(pos);
+                } else {
+                    doc.buf.set_cursor(pos, false);
+                }
                 doc.follow_cursor = true;
                 self.selecting = true;
             }
