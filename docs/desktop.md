@@ -19,9 +19,9 @@ The window opens small. **Alt+Enter** makes it full screen, and pressing it agai
 again. Full screen leaves the desktop's own bars, such as a top bar or taskbar, in view, so the window
 keeps the opacity set in the [Layout popover](cli.md#the-footer).
 
-When kalipso-cli installs an update, it closes its project tab, and the window with its last tab, and
-opens a new window from the new version, in the same folder. Other project tabs stay open on the old
-version until you close them. See [Updates](installation.md#updates).
+When kalipso-cli installs an update, from any project tab, the window closes with all its tabs and
+the new version opens them again, as it does after **Ctrl+Q** → *Quit Kalipso: all tabs*. The
+question warns when a tab has unsaved files, which would be lost. See [Updates](installation.md#updates).
 
 ## Several projects in one window
 

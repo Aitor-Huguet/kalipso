@@ -286,6 +286,36 @@ fn updates_are_offered_when_idle_with_nothing_unsaved_and_reopen_once_installed(
 }
 
 #[test]
+fn an_update_in_the_kalipso_window_closes_all_its_tabs_to_reopen_them() {
+    let (mut app, _) = app_in("harbor");
+    app.in_window = true;
+    app.window_pane = Some(7);
+    let record = session::window_file(&app.servers.config_path);
+    let tabs = json!([
+        {"pane": 3, "root": "/x/tides", "unsaved": true},
+        {"pane": 7, "root": "/x/harbor"},
+        {"pane": 9, "cwd": "/x"},
+    ]);
+    fs::write(&record, json!([{"active": 0, "tabs": tabs}]).to_string()).unwrap();
+    app.handle(Event::Update("v9.0.0".into()));
+    (0..OFFER_UPDATE_WHEN_IDLE).for_each(|_| app.handle(Event::Tick));
+    let Some(Modal::Confirm { title, .. }) = &app.modal else {
+        panic!("no offer");
+    };
+    assert_eq!(
+        title,
+        "Kalipso v9.0.0 is out. All 3 tabs will close and reopen. \
+         Unsaved files in tides will be lost. Update and reopen?"
+    );
+
+    app.to_terminal.clear();
+    app.modal = Some(Modal::Wait("Updating".into()));
+    app.handle(Event::Installed(Ok(())));
+    assert!(!app.should_quit, "the window closes it with the rest");
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "quit 1"));
+}
+
+#[test]
 fn ctrl_q_asks_while_claude_is_open_and_alt_w_closes_it() {
     let mut app = test_app();
     app.claude.new_tab(Kind::Claude, None).unwrap();

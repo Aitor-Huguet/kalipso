@@ -62,7 +62,7 @@ kalipso-cli reads:
 | `SHELL` | The program terminal tabs run, and the shell asked for an agent's `PATH` |
 | `PATH` | Where it looks for `git`, `gh`, `curl`, the agents and the language servers |
 | `TERM_PROGRAM` | `WezTerm` or `ghostty` turns on the Explorer's Nerd Font icons |
-| `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, splits, new project tabs and windows, lets Alt+←/→ walk on into the splits, shows icons and reopens a new window after an update |
+| `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, splits, new project tabs and windows, lets Alt+←/→ walk on into the splits, shows icons and closes and reopens the window with all its tabs after an update |
 | `KALIPSO_WELCOME` | Set by the window for a new project tab, and by Alt+O: kalipso-cli opens on the welcome, whatever folder it starts in |
 
 Every Terminal pane tab gets `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=kalipso`,
