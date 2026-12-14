@@ -2679,6 +2679,18 @@ fn dragging_in_the_claude_pane_copies_but_a_plain_click_does_not() {
         KeyModifiers::NONE,
     ))));
     assert!(app.selection.is_none(), "a key press clears the highlight");
+
+    // Ctrl+C over a highlight copies it again instead of interrupting, and puts it away.
+    app.handle(mouse(down, x, y));
+    app.handle(mouse(drag, x + 1, y));
+    app.handle(mouse(up, x + 1, y));
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    app.clipboard.clear();
+    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    app.handle(Event::Input(TermEvent::Key(ctrl_c)));
+    assert_eq!(app.clipboard, "No");
+    assert_eq!(app.message.as_deref(), Some("Copied 2 characters."));
+    assert!(app.selection.is_none());
 }
 
 /// Every pane has content, and a popup is open, at every small terminal size.
