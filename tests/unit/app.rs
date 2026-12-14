@@ -3627,3 +3627,41 @@ fn a_second_tab_on_a_project_starts_afresh_and_leaves_its_session_to_the_first()
         "the first's session is kept"
     );
 }
+
+#[test]
+fn an_update_answered_in_one_window_tab_goes_away_in_the_others() {
+    let (mut tides, _) = app_in("answer-tides");
+    let (mut harbor, _) = app_in("answer-harbor");
+    harbor.servers.config_path = tides.servers.config_path.clone();
+    let idle = |app: &mut App| (0..OFFER_UPDATE_WHEN_IDLE).for_each(|_| app.handle(Event::Tick));
+    let offered = |app: &App| matches!(app.modal, Some(Modal::Confirm { .. }));
+    for app in [&mut tides, &mut harbor] {
+        app.in_window = true;
+        app.handle(Event::Update("v9.0.0".into()));
+        idle(app);
+        assert!(offered(app));
+    }
+
+    type_text(&mut harbor, "n");
+    tides.handle(Event::Tick);
+    assert!(tides.modal.is_none(), "no in one tab is no in all");
+    tides.handle(Event::Update("v9.0.0".into()));
+    idle(&mut tides);
+    assert!(
+        tides.modal.is_none(),
+        "not asked again before the next hourly check"
+    );
+    tides.handle(Event::Update("v9.1.0".into()));
+    idle(&mut tides);
+    assert!(offered(&tides), "a newer release is asked about");
+
+    harbor.handle(Event::Update("v9.1.0".into()));
+    idle(&mut harbor);
+    type_text(&mut tides, "y");
+    assert!(matches!(tides.modal, Some(Modal::Wait(_))), "updating");
+    harbor.handle(Event::Tick);
+    assert!(
+        harbor.modal.is_none(),
+        "yes too, so a second install can't start"
+    );
+}

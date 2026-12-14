@@ -2,10 +2,10 @@
 # Installs the latest Kalipso program and puts the kalipso command on PATH. On Windows, use install.ps1.
 # Also installs kalipso-cli, the terminal IDE the program opens, through install-cli.sh.
 #
-#   curl -fsSL https://raw.githubusercontent.com/alexcolls/kalipso/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/nexow-ai/kalipso/main/install.sh | sh
 set -eu
 
-repo=alexcolls/kalipso
+repo=nexow-ai/kalipso
 
 die() {
     echo "kalipso install: $*" >&2

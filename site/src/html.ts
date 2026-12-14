@@ -38,8 +38,8 @@ export type Page = {
   outline: { level: number; id: string; head: string }[];
 };
 
-export const GITHUB = 'https://github.com/alexcolls/kalipso';
-const RAW = 'https://raw.githubusercontent.com/alexcolls/kalipso/main';
+export const GITHUB = 'https://github.com/nexow-ai/kalipso';
+const RAW = 'https://raw.githubusercontent.com/nexow-ai/kalipso/main';
 export const INSTALL = {
   unix: `curl -fsSL ${RAW}/install.sh | sh`,
   windows: `irm ${RAW}/install.ps1 | iex`,
