@@ -14,7 +14,7 @@ Ctrl+Shift+T  A new project tab: it opens on the welcome
 Enter  Open it
 ```
 
-The new project starts like any other, with its own Files pane, editor and Claude Code. The tab bar
+The new project starts like any other, with its own Explorer, editor and Claude Code. The tab bar
 shows up at the top, with each project and its number: `1: tides`, `2: harbor`. The tab bar's **+**,
 and **New project tab** in the footer's **Project ▴** popover, open a new project tab too.
 

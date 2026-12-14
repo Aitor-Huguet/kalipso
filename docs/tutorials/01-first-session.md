@@ -16,7 +16,7 @@ kalipso-cli ~/code/my-project   # or kalipso-cli in the terminal you're in
 Or open Kalipso from your applications menu. The first time, its welcome lists the git repositories
 in your home folder and opens any folder you type. Later it reopens the project you worked in last.
 
-Three panes open: **1 Files**, **2 Editor** and **3 Terminal**, where Claude Code starts. Below them
+Three panes open: **1 Explorer**, **2 Editor** and **3 Terminal**, where Claude Code starts. Below them
 is the footer. The first time, the Terminal pane may offer to install Claude Code, and Claude Code
 then asks you to log in.
 
@@ -44,7 +44,7 @@ Ctrl+P  Find a file by fuzzy name
 Enter  Open it in the editor
 ```
 
-You can also browse the Files pane: ↑/↓ move, → unfolds a folder and Enter opens. Alt+F searches the
+You can also browse the Explorer: ↑/↓ move, → unfolds a folder and Enter opens. Alt+F searches the
 text of the whole project.
 
 ## Ask Claude about it

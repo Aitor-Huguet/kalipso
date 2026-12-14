@@ -14,11 +14,11 @@ It is two separate programs that work well together.
 | **kalipso-cli** | A VS Code/Cursor-style IDE that runs entirely in a terminal: project files, git changes and history, an editor, and a pane of agent sessions, as many as you like: [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex), ten other coding agents' CLIs and plain terminals. | Linux x86_64, Apple silicon macOS, Windows through WSL |
 
 ```
-┌ 1 Files ┬ 2 Editor ────────┬ 3 Terminal ──────────────────────┐
-│         │                  │ 1 claude  2 claude  3 codex  4 … │
-│         │                  │ > _                              │
-│         │                  │                                  │
-└─────────┴──────────────────┴──────────────────────────────────┘
+┌ 1 Explorer ┬ 2 Editor ─────┬ 3 Terminal ──────────────────────┐
+│            │               │ 1 claude  2 claude  3 codex  4 … │
+│            │               │ > _                              │
+│            │               │                                  │
+└────────────┴───────────────┴──────────────────────────────────┘
 ```
 
 ## Many agents, one window
@@ -43,9 +43,9 @@ Each agent runs unmodified, with your own login, settings and permission rules. 
 
 A few words the rest of these docs use:
 
-- **Panes:** kalipso-cli's three columns, **1 Files**, **2 Editor** and **3 Terminal**. The focused
+- **Panes:** kalipso-cli's three columns, **1 Explorer**, **2 Editor** and **3 Terminal**. The focused
   one has the accent-colored border.
-- **Tabs:** each pane's. Files has Files, Changes and History; the editor a tab per open file; the
+- **Tabs:** each pane's. The Explorer has Files, Changes and History; the editor a tab per open file; the
   Terminal pane one per session. Alt+←/→ walk through all of them in a row.
 - **The footer:** the row of buttons under the panes. Those with a ▴ open a **popover** of commands
   and settings: Project, Keys, Claude, Skills, Git, Layout, Theme and Stats, then the market quotes,
@@ -67,7 +67,7 @@ A few words the rest of these docs use:
 | Work on several projects at once, in project tabs | [Several projects in one window](desktop.md#several-projects-in-one-window) |
 | Find your way around the panes, the footer and the themes | [Using kalipso-cli](cli.md) |
 | Edit, preview, and ask Claude about the code in front of you | [Editor](editor.md) |
-| Make, move, rename and delete files | [Files pane](files.md) |
+| Make, move, rename and delete files | [Explorer](files.md) |
 | Commit, compare branches, open pull requests, read the history | [Git](git.md) |
 | Run several agents at once, with their own models and skills | [Coding agents](agents.md) |
 | Look up a key | [Keyboard shortcuts](keys.md) |

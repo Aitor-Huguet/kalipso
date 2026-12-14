@@ -44,7 +44,7 @@ use crate::welcome::{self, home};
 const MAX_SEARCH_HITS: usize = 1000;
 /// Seconds between checks of git's state.
 const GIT_CHECK_EVERY: u32 = 2;
-/// The tabs of the Files pane, and the indexes of the git ones.
+/// The tabs of the Explorer, and the indexes of the git ones.
 const LEFT_TABS: [&str; 3] = ["Files", "Changes", "History"];
 pub const CHANGES: usize = 1;
 pub const HISTORY: usize = 2;
@@ -67,9 +67,9 @@ const AUTO_UPDATE: &str = "Check for updates every hour";
 /// The command whose row has a ✓ while zoomed.
 const ZOOM: &str = "Zoom the focused pane";
 const FULL_SCREEN: &str = "Full screen, and back to the small window";
-const SHOW_FILES: &str = "Show the Files pane";
+const SHOW_FILES: &str = "Show the Explorer";
 const SHOW_TERMINAL: &str = "Show the Terminal pane";
-/// The Layout popover's arrangements: the Files and Terminal panes' shares of the width, 0 for
+/// The Layout popover's arrangements: the Explorer and Terminal panes' shares of the width, 0 for
 /// hidden. Each also shows the Terminal pane and ends a zoom. The first is the default.
 const LAYOUTS: [(&str, f32, f32); 4] = [
     ("Layout: default", 0.18, 0.4),
@@ -225,7 +225,7 @@ impl Focus {
 
     fn title(self) -> &'static str {
         match self {
-            Focus::Files => " 1 Files ",
+            Focus::Files => " 1 Explorer ",
             Focus::Editor => " 2 Editor ",
             Focus::Claude => " 3 Terminal ",
         }
@@ -256,7 +256,7 @@ pub fn edge(tabs: [usize; 3], from: Focus, at: usize) -> &'static str {
 }
 
 /// Where Alt+←/→ lands: `delta` tabs on from tab `at` of pane `from`, through the panes' tabs
-/// in a row, Files' then the editor's then the terminal's, and round. `tabs` counts each pane's;
+/// in a row, the Explorer's then the editor's then the terminal's, and round. `tabs` counts each pane's;
 /// a pane with none is one stop, so the walk still reaches it.
 pub fn walk(tabs: [usize; 3], from: Focus, at: usize, delta: isize) -> (Focus, usize) {
     let stops: Vec<(Focus, usize)> = (Focus::ALL.into_iter().zip(tabs))
@@ -459,7 +459,7 @@ pub struct App {
     /// Set on quitting to reopen in another folder, or on the welcome with `Some(None)` (Alt+O).
     pub switch: Option<Option<PathBuf>>,
     pub files: FileTree,
-    /// Which of [`LEFT_TABS`] the Files pane shows.
+    /// Which of [`LEFT_TABS`] the Explorer shows.
     pub left: usize,
     left_tabs: TabHits,
     pub changes: files::List,
@@ -2824,7 +2824,7 @@ impl App {
         files::spread(left, files::counts(total), width)
     }
 
-    /// The Files pane's tab's buttons, each with the key it presses.
+    /// The Explorer's tab's buttons, each with the key it presses.
     fn left_actions(&self) -> &'static [(&'static str, KeyCode)] {
         use KeyCode::Char;
         if self.left == 0 {
@@ -2866,7 +2866,7 @@ impl App {
         }
     }
 
-    /// How many of the Files pane's tab's actions its row shows, before the … for the rest.
+    /// How many of the Explorer's tab's actions its row shows, before the … for the rest.
     fn actions_shown(&self) -> usize {
         let all = self.left_actions().len();
         (self.actions.0.iter())
@@ -3244,7 +3244,7 @@ impl App {
         }
     }
 
-    /// Where the button that runs `key` is: one of the footer's, or of the Files pane's when it
+    /// Where the button that runs `key` is: one of the footer's, or of the Explorer's when it
     /// has the focus.
     fn button_for(&self, key: KeyEvent) -> Option<Rect> {
         let pressed = (key.code, key.modifiers);
@@ -3277,7 +3277,7 @@ impl App {
         )
     }
 
-    /// Shows or hides the Files and Terminal panes, moving the focus off one that hides.
+    /// Shows or hides the Explorer and Terminal panes, moving the focus off one that hides.
     fn show_panes(&mut self, files: bool, claude: bool) {
         (self.hide_files, self.hide_claude) = (!files, !claude);
         if (self.focus == Focus::Files && !files) || (self.focus == Focus::Claude && !claude) {
@@ -3950,7 +3950,7 @@ impl App {
         else {
             return;
         };
-        // The actions that didn't fit the Files pane's row, after those that did.
+        // The actions that didn't fit the Explorer's row, after those that did.
         if matches!(then, Then::Popover(Popover::Actions)) {
             let picked = shown.get(*selected).map(|&row| self.actions_shown() + row);
             if let Some(Modal::Pick { anchor, .. }) = self.modal.take() {

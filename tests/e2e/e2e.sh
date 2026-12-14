@@ -142,26 +142,26 @@ mkdir "$CONFIG/home"
     XDG_CONFIG_HOME="$CONFIG" XDG_DATA_HOME="$CONFIG" \
     sh -c '"$0"; echo $? > "$XDG_CONFIG_HOME/exit-status"' "$BIN"
 "${T[@]}" set-option -s set-clipboard on
-expect "starts with all panes" "1 Files"
+expect "starts with all panes" "1 Explorer"
 expect "editor pane visible" "2 Editor"
 expect "claude pane visible" "3 Terminal"
-focus "files focused at start" "1 Files"
+focus "files focused at start" "1 Explorer"
 
 # Alt+number picks a tab in the focused pane; Alt+Left/Right walk the tabs, on across the panes.
-key M-3; expect "Alt+3 in the Files pane shows its History tab" "first"
+key M-3; expect "Alt+3 in the Explorer shows its History tab" "first"
 key M-1; gone "Alt+1 goes back to the Files tab" "first"
 key M-Right; key M-Right; key M-Right; focus "Alt+Right past History reaches the editor" "2 Editor"
 key M-Right; focus "Alt+Right past the editor's last tab reaches the terminal" "3 Terminal"
-key M-Right; focus "Alt+Right past the terminal's last tab comes round to Files" "1 Files"
+key M-Right; focus "Alt+Right past the terminal's last tab comes round to the Explorer" "1 Explorer"
 key M-Left; focus "Alt+Left from the Files tab goes round to the terminal" "3 Terminal"
 key M-Down; focus "Alt+Down stays put" "3 Terminal"
 key M-Left; focus "Alt+Left from the terminal's first tab reaches the editor" "2 Editor"
 
-key M-z; gone "Alt+Z hides other panes" "1 Files"
-key M-z; expect "Alt+Z restores layout" "1 Files"
+key M-z; gone "Alt+Z hides other panes" "1 Explorer"
+key M-z; expect "Alt+Z restores layout" "1 Explorer"
 
 # --- Files and Editor
-# Alt+Left into the Files pane lands on its last tab, History; Alt+1 picks the Files tab.
+# Alt+Left into the Explorer lands on its last tab, History; Alt+1 picks the Files tab.
 key M-Left; key M-1
 expect "tree lists files" "hello.rs"
 expect "tree lists folders" "sub"

@@ -401,7 +401,7 @@ export const SCENES: Scene[] = [
       await k.wait(2.5);
       await k.press('Enter', 'Open ~/tides', 'Return', 1);
       await k.until('for shortcuts');
-      k.say('1 Files · 2 Editor · 3 Terminal', 'Claude Code starts in the Terminal pane');
+      k.say('1 Explorer · 2 Editor · 3 Terminal', 'Claude Code starts in the Terminal pane');
       await k.wait(3.5);
       k.chapter('move-between-tabs-and-panes');
       await k.press('Alt+→', 'The next tab: Changes', 'alt+Right');
@@ -456,7 +456,7 @@ export const SCENES: Scene[] = [
       k.chapter('see-what-changed');
       k.say('', 'Four files changed on feat/hours');
       await k.wait(2);
-      await k.press('Alt+2', 'Show the Files pane’s Changes tab', 'alt+2', 2);
+      await k.press('Alt+2', 'Show the Explorer’s Changes tab', 'alt+2', 2);
       await k.press('↓', 'Move through the changed files', 'Down', 0.9);
       await k.press('Enter', "Show a file's diff against HEAD", 'Return', 2.6);
       k.say('Changes', 'Click the tab to come back');
@@ -571,7 +571,7 @@ export const SCENES: Scene[] = [
       await k.until(/matches the harbor/, 30);
       await k.wait(3);
       k.chapter('give-each-agent-its-own-branch');
-      await k.press('Alt+→', 'Back to the Files pane', 'alt+Right', 0.6);
+      await k.press('Alt+→', 'Back to the Explorer', 'alt+Right', 0.6);
       await k.press('Alt+3', 'History shows each agent’s branch as it commits: agent/moon', 'alt+3', 3.5);
       k.chapter('bring-their-work-in');
       await k.press('Alt+2', 'The Changes tab', 'alt+2', 1);
@@ -601,7 +601,7 @@ export const SCENES: Scene[] = [
       await k.click('Theme ▴');
       await k.wait(1.2);
       k.chapter('shape-the-panes');
-      await k.press('Ctrl+B', 'Hide the Files pane', 'ctrl+b', 1.6);
+      await k.press('Ctrl+B', 'Hide the Explorer', 'ctrl+b', 1.6);
       await k.press('Ctrl+B', 'And show it', 'ctrl+b', 1.4);
       await k.press('Alt+Z', 'Zoom the focused pane', 'alt+z', 1.8);
       await k.press('Alt+Z', 'And back', 'alt+z', 1.2);

@@ -1,6 +1,6 @@
-# Files pane
+# Explorer
 
-The left-hand pane, **1 Files**, has three tabs: **Files**, the project's tree, and **Changes** and
+The left-hand pane, **1 Explorer**, has three tabs: **Files**, the project's tree, and **Changes** and
 **History**, its git. This page is about the tree; the other two are in [Git](git.md).
 
 Switch tabs with Shift+←/→, Tab / Shift+Tab, Alt+1…3, Alt+PgUp / Alt+PgDn or a click. Ctrl+B hides
@@ -36,7 +36,7 @@ the pane and shows it again, and Alt+Z gives it the whole window.
 As in VS Code, a **right-click** opens a menu with these commands, and the buttons at the top of
 the tab make files and folders, rename, delete and refresh. Buttons that don't fit the pane's
 width wait behind the **…** at the end of their row. A click opens a file or folds a folder, and a
-double click on a file renames it. The click leaves the focus in Files, so Ctrl+C then Ctrl+V
+double click on a file renames it. The click leaves the focus in the Explorer, so Ctrl+C then Ctrl+V
 duplicates the file you clicked; click the editor to type in it. Ctrl+click picks rows, and
 commands then act on every picked row. Most terminals keep Shift+click for their own
 text selection, so Shift+↑/↓ is the dependable way to pick a range.

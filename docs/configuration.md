@@ -7,7 +7,7 @@ environment variables it reads, and what it writes outside its own folder.
 ## What's remembered
 
 - **Everywhere:** the theme and accent, the model and effort new Claude tabs start with, whether
-  Claude suggests code as you type, whether the Files pane shows dotfiles and ignored files, the pane
+  Claude suggests code as you type, whether the Explorer shows dotfiles and ignored files, the pane
   sizes, the window's opacity in the Kalipso window, whether the footer shows market quotes and
   their timeframe, and whether to check for updates.
 - **Per project:** the files open in the editor, each at its cursor, and the Terminal pane's tabs,
@@ -61,7 +61,7 @@ kalipso-cli reads:
 | `CLAUDE_CONFIG_DIR` | Claude Code's folder, `~/.claude` by default: its IDE lock files, conversations and skills |
 | `SHELL` | The program terminal tabs run, and the shell asked for an agent's `PATH` |
 | `PATH` | Where it looks for `git`, `gh`, `curl`, the agents and the language servers |
-| `TERM_PROGRAM` | `WezTerm` or `ghostty` turns on the Files pane's Nerd Font icons |
+| `TERM_PROGRAM` | `WezTerm` or `ghostty` turns on the Explorer's Nerd Font icons |
 | `KALIPSO_APP` | Set by the Kalipso program: kalipso-cli runs in its window, so it offers the window's opacity, splits, new project tabs and windows, lets Alt+←/→ walk on into the splits, shows icons and reopens a new window after an update |
 | `KALIPSO_WELCOME` | Set by the window for a new project tab, and by Alt+O: kalipso-cli opens on the welcome, whatever folder it starts in |
 

@@ -93,7 +93,7 @@ uninstalling.
 | Key | Action |
 |---|---|
 | Alt+← / Alt+→ | Previous / next tab, on across the panes: Files, Changes, History, the editor's files, the Terminal pane's tabs, and round |
-| Alt+1 … Alt+9 | A tab of the focused pane: Alt+2 in Files is Changes. In the Kalipso window only Alt+1 … Alt+4, as Alt+5 to Alt+0 switch its themes |
+| Alt+1 … Alt+9 | A tab of the focused pane: Alt+2 in the Explorer is Changes. In the Kalipso window only Alt+1 … Alt+4, as Alt+5 to Alt+0 switch its themes |
 | Ctrl+P | Find a file by name |
 | Alt+F | Search the project's text |
 | F1 | Every command, with its keys |
@@ -102,7 +102,7 @@ uninstalling.
 | Alt+K | Mention the open file and its selected lines in Claude's prompt |
 | Ctrl+K | In the editor, ask Claude about the selection, or have it edit it or fix the line |
 | Alt+Z | Zoom the focused pane |
-| Ctrl+B | Hide or show the Files pane |
+| Ctrl+B | Hide or show the Explorer |
 | `!` in Claude | Run a shell command |
 | Alt+O | Open another folder, or the footer's **Project** popover: a shell to `cd` into one, new, clone, run a task |
 | Ctrl+Q | Quit |
@@ -227,7 +227,7 @@ Browse it at **<https://kalipso.sh/>**, or read the Markdown in [`docs/`](docs/)
 | [Kalipso desktop](docs/desktop.md) | The desktop program, project tabs, splits, keys, themes, platform notes |
 | [Using kalipso-cli](docs/cli.md) | Opening and quitting, the panes, the footer and its popovers, themes, search |
 | [Editor](docs/editor.md) | Editing keys, previews and images, Ctrl+K and suggestions, Claude's proposed edits |
-| [Files pane](docs/files.md) | The tree: making, moving, renaming and deleting files |
+| [Explorer](docs/files.md) | The tree: making, moving, renaming and deleting files |
 | [Git](docs/git.md) | Changes, History, commits and pull requests Claude writes, comparing branches |
 | [Coding agents](docs/agents.md) | The twelve agents, installing them, models, skills, sessions that come back |
 | [Keyboard shortcuts](docs/keys.md) | Every key, by where it works |

@@ -975,7 +975,7 @@ fn popovers_run_commands_change_settings_and_close_on_a_click_outside() {
     assert!(app.files.show_hidden);
     assert_eq!(
         app.servers.config["show_hidden"], true,
-        "the Files pane's . is remembered too"
+        "the Explorer's . is remembered too"
     );
 
     let version = format!("v{} ▴", env!("CARGO_PKG_VERSION"));
@@ -1279,7 +1279,7 @@ fn all_panes_render_with_titles() {
         .iter()
         .map(|c| c.symbol())
         .collect::<String>();
-    for title in ["1 Files", "2 Editor", "3 Terminal"] {
+    for title in ["1 Explorer", "2 Editor", "3 Terminal"] {
         assert!(text.contains(title), "missing {title}");
     }
 }
@@ -1379,7 +1379,7 @@ fn git_state_reaches_the_tree_and_the_gutter() {
             .find(|row| row.contains(text))
             .unwrap_or_else(|| panic!("{text}: {rows:#?}"))
     };
-    // Marks sit just left of the Files pane's right border.
+    // Marks sit just left of the Explorer's right border.
     let tree_row = |name: &str| {
         let width = app.areas.files.width as usize - 1;
         (rows.iter())
@@ -1948,7 +1948,7 @@ fn changes_and_history_tabs_open_read_only_diffs() {
     app.handle(Event::Git(git::snapshot(&dir, &[])));
 
     press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
-    assert_eq!(app.left, CHANGES, "Tab switches the Files pane's tabs");
+    assert_eq!(app.left, CHANGES, "Tab switches the Explorer's tabs");
     press(&mut app, KeyCode::BackTab, KeyModifiers::SHIFT);
     assert_eq!(app.left, 0);
     press(&mut app, KeyCode::PageDown, KeyModifiers::ALT);
@@ -2525,7 +2525,7 @@ fn dragging_a_border_between_panes_resizes_them() {
     screen_text(&mut app);
     let editor = app.areas.editor;
 
-    // Grabbing the Files pane's own border doesn't move it by a column.
+    // Grabbing the Explorer's own border doesn't move it by a column.
     mouse(&mut app, down, editor.x - 1);
     mouse(&mut app, drag, editor.x - 1);
     assert_eq!(app.areas.editor, editor);
@@ -2801,7 +2801,7 @@ fn copy_cut_paste_and_duplicate_and_open_files_follow_a_move() {
     app.files.refresh();
     let ctrl = |app: &mut App, c| press(app, KeyCode::Char(c), KeyModifiers::CONTROL);
 
-    // A click opens the file and leaves the focus in Files, for Ctrl+C to copy the file.
+    // A click opens the file and leaves the focus in the Explorer, for Ctrl+C to copy the file.
     let a = find_on_screen(&mut app, "a.txt");
     click(&mut app, a);
     assert_eq!(app.editor.docs[0].path, Some(dir.join("a.txt")));
