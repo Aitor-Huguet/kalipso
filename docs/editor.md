@@ -53,8 +53,8 @@ shows first.
 
 Tab indents with what the file already uses, tabs or spaces, to the next multiple of four columns.
 
-The mouse works as you'd expect: click to place the cursor, drag to select, and scroll with the
-wheel.
+The mouse works as you'd expect: click to place the cursor, double-click to select a word, drag
+to select, and scroll with the wheel.
 
 ## Clipboard
 
