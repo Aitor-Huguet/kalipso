@@ -1,10 +1,10 @@
 {
-  "duration": 62.4,
+  "duration": 63.1,
   "chapters": {
     "open-another-project": 0.2,
-    "switch-with-altgr": 11.7,
-    "go-straight-to-a-tab-by-its-number": 22.4,
-    "without-altgr": 41.5,
-    "close-a-project": 50
+    "switch-with-altgr": 11.9,
+    "go-straight-to-a-tab-by-its-number": 22.6,
+    "without-altgr": 42.2,
+    "close-a-project": 50.7
   }
 }
