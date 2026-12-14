@@ -192,7 +192,8 @@ Of the agents, Claude Code goes furthest: it also connects to the editor.
 
 - Buttons whose popovers hold commands and settings: **Project** (switch from a real shell, new,
   clone, run a task, recent projects), **Keys**, **Claude**, **Skills**, **Git**, **Layout**, **Theme**
-  and **Stats** (lines by language, TODOs, contributors, branches…).
+  and **Stats** (lines by language, TODOs, contributors, branches…, then small live charts of the
+  machine's CPU, RAM, GPU, disk and network, and of what Kalipso and its project tabs use).
 - Twenty themes, five of them gradients, and six accent colors, previewed as you move over them.
   They color Claude Code and shells too.
 - Live market quotes: stock indices, the US 10-year yield, gold, oil, crypto and currencies. A click lists them
