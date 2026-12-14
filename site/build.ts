@@ -103,6 +103,7 @@ function facts(): Facts {
   const layouts = [...app.matchAll(/\("(Layout: [^"]+)", ([\d.]+), ([\d.]+)\)/g)].map(([, name, files, term]) => ({ name, files: +files, term: +term }));
   const strings = (name: string) => claude.match(new RegExp(`pub const ${name}: \\[&str; \\d+\\] = \\[([^\\]]+)\\]`))?.[1].match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
   const [, model = '', effort = ''] = claude.match(/pub const DEFAULT: \(&str, &str\) = \("([^"]+)", "([^"]+)"\)/) ?? [];
+  const statsTabs = read('src/stats.rs').match(/pub const TABS: \[&str; \d+\] = \[([^\]]+)\]/)?.[1].match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
   const specs = read('src/skills.rs');
   const skills = specs
     .slice(specs.indexOf('pub static SPECS'), specs.indexOf('\n];', specs.indexOf('pub static SPECS')))
@@ -123,6 +124,7 @@ function facts(): Facts {
     (accents.length < 2 || accents.some((a) => !a.color)) && 'unreadable ACCENTS in src/theme.rs',
     agents.length < 11 && `${agents.length} agents in src/claude.rs, expected 11 or more`,
     !claudeInstall && 'no Claude Code INSTALL in src/claude.rs',
+    statsTabs[0] !== 'Repo' && 'no TABS starting with Repo in src/stats.rs',
   ].filter(Boolean);
   if (problems.length) throw new Error(`build.ts can't read the code it describes: ${problems.join('; ')}`);
   return {
@@ -141,6 +143,7 @@ function facts(): Facts {
     effort,
     skills,
     stats: stats(),
+    statsTabs,
   };
 }
 

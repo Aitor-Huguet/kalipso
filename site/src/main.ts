@@ -109,7 +109,7 @@ let openPop: HTMLElement | null = null;
 let opener: HTMLElement | null = null;
 let filter = '';
 const shownRows = () =>
-  openPop ? $$<HTMLButtonElement>('.row', openPop).filter((r) => !r.hidden).sort((a, b) => Number(a.style.order) - Number(b.style.order)) : [];
+  openPop && !openPop.classList.contains('charts') ? $$<HTMLButtonElement>('.row', openPop).filter((r) => !r.hidden).sort((a, b) => Number(a.style.order) - Number(b.style.order)) : [];
 /**
  * How well `q` matches `s`, or null if its letters aren't in it in order: kalipso-cli's
  * fuzzy_score, which favours runs of letters, word starts and short rows.
@@ -143,18 +143,24 @@ function togglePop(button: HTMLElement) {
   if (same) return;
   check();
   pop.hidden = false;
-  const r = button.getBoundingClientRect();
-  pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8))}px`;
+  place(pop, button);
   button.setAttribute('aria-expanded', 'true');
   [openPop, opener] = [pop, button];
   setFilter('');
   // Starts on the current setting, as kalipso-cli's Theme popover does.
   (shownRows().find((row) => row.classList.contains('on') && row.dataset.theme) ?? shownRows()[0])?.focus();
+  if (pop === statsPop) statsTo(statsTab);
+}
+/** Above its button, inside the window. */
+function place(pop: HTMLElement, button: HTMLElement) {
+  const r = button.getBoundingClientRect();
+  pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8))}px`;
 }
 function closePop(refocus = true) {
   if (!openPop) return;
   openPop.hidden = true;
   openPop = null;
+  stopSampling?.();
   for (const b of $$('[data-pop]')) b.setAttribute('aria-expanded', 'false');
   if (refocus) opener?.focus({ preventScroll: true });
   paint(names, false);
@@ -180,6 +186,161 @@ function setFilter(q: string) {
 document.addEventListener('pointerover', (e) => {
   const row = (e.target as Element).closest<HTMLButtonElement>('.pop .row');
   if (row && document.activeElement !== row) row.focus({ preventScroll: true });
+});
+
+// ---- Stats' tabs, as kalipso-cli's: Repo's rows, then small charts measured once a second while
+// the popover is open. A page sees less than kalipso-cli: Machine is your device as far as the
+// browser tells, and Kalipso is this page. ----
+
+/** A chart, or `lines` of text, under its value now. `max` 0 scales the chart to its values. */
+type Tile = { title: string; value: string; detail: string; history?: number[]; max?: number; lines?: string[] };
+const statsPop = $('#pop-stats')!;
+const CHART = 18; // a chart's columns, as kalipso-cli's
+const UNREAD = ["Its use can't be", 'read here'];
+const NOTES: Record<string, string> = {
+  Machine: 'Your device, as far as a web page can tell.',
+  Kalipso: 'This page. kalipso-cli measures itself and its tabs.',
+};
+let statsTab = 'Repo';
+let tiles: Record<string, Tile[]> | null = null;
+let stopSampling: (() => void) | null = null;
+const charts = new Map<string, number[]>();
+/** Adds `value` to the chart `key`, and returns its values, the newest last. */
+const chart = (key: string, value: number) => {
+  const values = [...(charts.get(key) ?? []), value].slice(-CHART);
+  charts.set(key, values);
+  return values;
+};
+/** kalipso-cli's stats::size: at most four columns, like 999B, 1.0K, 420M or 16G. */
+function size(bytes: number) {
+  const units = ['B', 'K', 'M', 'G', 'T'];
+  let [value, unit] = [bytes, 0];
+  while (value >= 999.5 && unit < units.length - 1) [value, unit] = [value / 1024, unit + 1];
+  return unit ? `${value < 9.95 ? value.toFixed(1) : value.toFixed(0)}${units[unit]}` : `${Math.round(bytes)}B`;
+}
+const cut = (text: string, width: number) => ([...text].length > width ? [...text].slice(0, width - 1).join('') + '…' : text);
+/** `text` in lines of `width` at most, broken between words. */
+const wrap = (text: string, width = CHART) =>
+  text.split(/\s+/).reduce<string[]>((lines, word) => {
+    const last = lines.length - 1;
+    if (last >= 0 && lines[last].length + word.length < width) lines[last] += ` ${word}`;
+    else lines.push(cut(word, width));
+    return lines;
+  }, []);
+let gpuName: string | undefined;
+/** The GPU's name, as WebGL tells it: "ANGLE (NVIDIA, NVIDIA GeForce …)" gives what's after the vendor. */
+function gpu() {
+  if (gpuName === undefined) {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = String((gl && gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) ?? '');
+    gpuName = (/^ANGLE \([^,]*, ([^,(]+)/.exec(name)?.[1] ?? name).trim();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return gpuName;
+}
+/** This page's downloads so far, itself included. */
+const loads = () => performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')) as PerformanceResourceTiming[];
+const downloaded = () => loads().reduce((sum, e) => sum + e.transferSize, 0);
+
+/** Both tabs' tiles, from what the last second measured. */
+function sample(frames: number, busy: number, download: number): Record<string, Tile[]> {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { downlink?: number; rtt?: number } };
+  const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+  const { downlink, rtt } = nav.connection ?? {};
+  const unread = (title: string, detail = '', lines = UNREAD): Tile => ({ title, value: 'n/a', detail, lines });
+  const files = loads()
+    .map((e) => ({ name: decodeURIComponent(new URL(e.name).pathname.replace(/\/$/, '/index.html').split('/').pop()!), bytes: e.encodedBodySize || e.transferSize }))
+    .filter((f) => f.bytes)
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 5);
+  const all = loads();
+  return {
+    Machine: [
+      unread('CPU', `${nav.hardwareConcurrency || '?'} cores`),
+      unread('RAM', nav.deviceMemory ? size(nav.deviceMemory * 2 ** 30) : ''),
+      unread('GPU', '', gpu() ? wrap(gpu()).slice(0, 4) : UNREAD),
+      { title: 'Display', value: `${frames} fps`, detail: `${screen.width}×${screen.height}`, history: chart('fps', frames) },
+      downlink === undefined ? unread('Download') : { title: 'Download', value: `${size(downlink * 125_000)}/s`, detail: 'estimate', history: chart('downlink', downlink) },
+      rtt === undefined ? unread('Latency') : { title: 'Latency', value: `${rtt}ms`, detail: 'round trip', history: chart('rtt', rtt) },
+    ],
+    Kalipso: [
+      { title: 'CPU', value: `${busy.toFixed(0)}%`, detail: 'main thread', history: chart('busy', busy) },
+      heap === undefined ? unread('RAM') : { title: 'RAM', value: size(heap), detail: 'JS heap', history: chart('heap', heap) },
+      { title: 'Download', value: `${size(download)}/s`, detail: `${size(downloaded())} in all`, history: chart('download', download) },
+      { title: 'Elements', value: String(document.getElementsByTagName('*').length), detail: 'in the page', history: chart('elements', document.getElementsByTagName('*').length) },
+      { title: 'Requests', value: String(all.length), detail: `${all.filter((e) => !e.transferSize && e.encodedBodySize).length} cached`, history: chart('requests', all.length) },
+      { title: 'Files', value: 'by size', detail: '', lines: files.map((f) => `${cut(f.name, 12).padEnd(13)}${size(f.bytes).padStart(5)}`) },
+    ],
+  };
+}
+
+/** Measures once a second until the popover closes: frames drawn, and how late a 50 ms timer ran, which is how long the page was busy. */
+function sampleStats() {
+  if (stopSampling) return;
+  let [frames, late, tick, seen] = [0, 0, performance.now(), downloaded()];
+  let raf = requestAnimationFrame(function frame() {
+    frames++;
+    raf = requestAnimationFrame(frame);
+  });
+  const timer = setInterval(() => {
+    const now = performance.now();
+    late += Math.max(0, now - tick - 50);
+    tick = now;
+  }, 50);
+  const second = setInterval(() => {
+    const now = downloaded();
+    tiles = sample(frames, Math.min(100, late / 10), now - seen);
+    [frames, late, seen] = [0, 0, now];
+    drawTiles();
+  }, 1000);
+  stopSampling = () => {
+    cancelAnimationFrame(raf);
+    clearInterval(timer);
+    clearInterval(second);
+    [tiles, stopSampling] = [null, null];
+    charts.clear();
+  };
+}
+
+function drawTiles() {
+  const shown = tiles?.[statsTab];
+  const bars = (t: Tile) => {
+    const top = t.max || Math.max(...t.history!) * 1.25 || 1;
+    return t.history!.map((v) => `<i style="height:${Math.min(100, (v / top) * 100)}%"></i>`).join('');
+  };
+  $('.tiles', statsPop)!.innerHTML =
+    (shown
+      ? shown
+          .map(
+            (t) =>
+              `<div class="tile"><b>${esc(t.title)}</b><p><strong>${esc(t.value)}</strong><span>${esc(t.detail)}</span></p>${t.lines ? `<pre>${esc(t.lines.join('\n'))}</pre>` : `<div class="bars">${bars(t)}</div>`}</div>`,
+          )
+          .join('')
+      : '<p class="wait">Measuring...</p>') + `<p class="note">${esc(NOTES[statsTab] ?? '')}</p>`;
+}
+
+/** Shows Stats' `tab`: Repo's rows, or charts. */
+function statsTo(tab: string) {
+  statsTab = tab;
+  for (const b of $$('[data-stab]', statsPop)) {
+    b.classList.toggle('on', b.dataset.stab === tab);
+    b.setAttribute('aria-selected', String(b.dataset.stab === tab));
+  }
+  const charted = tab !== 'Repo';
+  statsPop.classList.toggle('charts', charted);
+  if (charted) sampleStats(), drawTiles();
+  if (opener) place(statsPop, opener);
+  (charted ? $('[data-stab].on', statsPop) : shownRows()[0])?.focus();
+}
+/** The tab before or after, as ←/→ move in kalipso-cli, stopping at the ends. */
+function stepStats(by: number) {
+  const tabs = $$('[data-stab]', statsPop).map((b) => b.dataset.stab!);
+  statsTo(tabs[Math.max(0, Math.min(tabs.length - 1, tabs.indexOf(statsTab) + by))]);
+}
+statsPop.addEventListener('click', (e) => {
+  const tab = (e.target as Element).closest<HTMLElement>('[data-stab]');
+  if (tab) statsTo(tab.dataset.stab!);
 });
 
 // ---- Search (Ctrl+P) and commands (F1) ----
@@ -836,7 +997,8 @@ document.addEventListener('keydown', (e) => {
     const rows = shownRows();
     const i = rows.indexOf(document.activeElement as HTMLButtonElement);
     const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
-    if (step) rows[i < 0 ? 0 : Math.abs(step) > 1 ? Math.max(0, Math.min(rows.length - 1, i + step)) : (i + step + rows.length) % rows.length]?.focus();
+    if (openPop === statsPop && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) stepStats(e.key === 'ArrowRight' ? 1 : -1);
+    else if (step) rows[i < 0 ? 0 : Math.abs(step) > 1 ? Math.max(0, Math.min(rows.length - 1, i + step)) : (i + step + rows.length) % rows.length]?.focus();
     else if (e.key === 'Home' || e.key === 'End') rows.at(e.key === 'Home' ? 0 : -1)?.focus();
     else if (e.key === 'Backspace') setFilter(filter.slice(0, -1));
     // A space picks the row, as on any button, until there's a filter to add it to.
