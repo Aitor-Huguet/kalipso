@@ -73,12 +73,20 @@ impl Ide {
             "transport": "ws",
             "authToken": token,
         });
-        fs::OpenOptions::new()
+        // Written aside and renamed into place, so Claude never reads a half-written lock file.
+        let part = lock_dir.join(format!(".{port}.lock.part"));
+        let _ = fs::remove_file(&part);
+        let written = fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .mode(0o600)
-            .open(&lock)?
-            .write_all(info.to_string().as_bytes())?;
+            .open(&part)
+            .and_then(|mut file| file.write_all(info.to_string().as_bytes()))
+            .and_then(|()| fs::rename(&part, &lock));
+        if written.is_err() {
+            let _ = fs::remove_file(&part);
+        }
+        written?;
         let clients = Clients::default();
         let shared = clients.clone();
         thread::spawn(move || {

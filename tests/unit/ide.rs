@@ -78,6 +78,14 @@ fn claude_connects_with_the_token_and_tool_calls_reach_the_app() {
     assert!(dir.join("2.lock").exists(), "other editors' locks stay");
     fs::remove_file(dir.join("2.lock")).unwrap();
     let lock = dir.join(format!("{}.lock", ide.port));
+    let left: Vec<PathBuf> = (fs::read_dir(&dir).unwrap())
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    let only_the_lock = std::slice::from_ref(&lock);
+    assert_eq!(
+        left, only_the_lock,
+        "it's renamed into place, leaving nothing else"
+    );
     let info: Value = serde_json::from_str(&fs::read_to_string(&lock).unwrap()).unwrap();
     assert_eq!(info["workspaceFolders"], json!(["/project"]));
     assert_eq!(info["transport"], "ws");

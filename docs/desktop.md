@@ -38,12 +38,33 @@ window of its own instead. For a plain shell in the tab, with no project, press 
 welcome or pick its **Terminal** row. The window's shells, those tabs and the splits beside
 kalipso-cli, show the git branch in their prompt as its [Terminal tabs](agents.md#opening-a-session) do.
 
-The tab bar shows up once there are two tabs. Each tab shows its number and its project, such as
+The tab row shows up once there are two tabs, at the top of the window. Each tab shows its number and its project, such as
 `1: tides` and `2: harbor`, and then what its coding agents are doing: `●` while one works, `✓` when
 one has finished and you haven't typed in its tab since, `✗` when one failed. A yellow chip counts
 those waiting on you for an answer, a permission or a plan, `?2` for two, so `1: tides ● ?2` has
 work going on and two agents to answer. The marks are those of the
 [Terminal tabs](agents.md#what-each-agent-is-doing).
+
+While a project is the tab in front, its kalipso-cli draws that row itself, on its top row, so that
+a right-click on a tab can open a menu; the window's own tab bar steps aside. On a shell's tab or the
+welcome, the window's tab bar is back, where a right-click shows WezTerm's list of tabs instead.
+
+### The tab menu, and dragging
+
+A right-click on a project tab opens its menu. It acts on the tab clicked, whichever is in front,
+and each row shows its keys, which act on the tab in front:
+
+| Row | Keys | What it does |
+|---|---|---|
+| New project tab | Ctrl+Shift+T | A new tab on the welcome |
+| Reopen the tab closed last | Ctrl+Shift+R | The tab closed last: its project, with its session, or a shell in its folder. Again for the one before |
+| Duplicate | Ctrl+Shift+D | The same project in a new tab. The copy starts afresh, with Claude Code in a new conversation, and leaves the project's saved session to the first tab: it doesn't save its own. A shell's copy starts in the same folder |
+| Rename | Alt+R | Names the tab, in place of its project's name |
+| Close | Ctrl+Shift+W | Closes the tab. A project's kalipso-cli asks first, as Ctrl+Q does, if files are unsaved or Terminal tabs open |
+
+Drag a tab onto another to put it there, and the numbers follow. A click on a tab goes to it, a
+middle click closes it, and the **+** after the tabs opens a new one on the welcome. Kalipso
+reopens two tabs on the same project the same way next time: the second afresh.
 
 ### Switch with AltGr: tap it, then the key
 
@@ -68,16 +89,19 @@ others outside the US.
 |---|---|
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous. Ctrl+PgDn / Ctrl+PgUp do the same |
 | Ctrl+Shift+1 … Ctrl+Shift+8 | Tab 1 to 8, and Ctrl+Shift+9 the last, on a US keyboard. Where Shift and a number type a symbol, as on a Spanish one, use AltGr and the number |
-| A click on its tab | That tab |
+| A click on its tab | That tab. Dragged onto another, it moves there |
 
 F1 has "Next project tab" and "Previous project tab" too.
 
 ### Close one, and come back to it
 
-**Ctrl+Q** in a project, with other tabs open, asks what to quit:
+**Ctrl+Shift+W**, or **Close** in a tab's menu, closes a project's tab, asking first about unsaved
+files and open Terminal tabs. **Ctrl+Shift+R** opens the tab closed last again, its project with its
+session. **Ctrl+Q** in a project, with other tabs open, asks what to quit:
 
 - **This tab**: its kalipso-cli quits, after asking if Terminal tabs are open, and its tab closes.
-  Kalipso won't reopen it, and it stays at the top of the welcome's list, a Ctrl+Shift+T away.
+  Kalipso won't reopen it next time, and it stays at the top of the welcome's list, a Ctrl+Shift+T
+  away. Ctrl+Shift+R brings it back meanwhile.
 - **Kalipso, all its tabs**: the window closes with every tab, asking first only if a project has
   unsaved files.
 
@@ -103,6 +127,7 @@ Alt+5 to Alt+0 still switch themes there. kalipso-cli's own keys are in
 | Alt+←/→ | Kalipso's tabs, then on into the split beside it, as if its panes were more tabs. Coming back in lands on Kalipso's nearest tab |
 | Alt+↑/↓ | The split above or below |
 | Ctrl+Shift+T | A new project tab, on the welcome: see [Several projects in one window](#several-projects-in-one-window) |
+| Ctrl+Shift+R / Ctrl+Shift+D / Ctrl+Shift+W | Reopen the project tab closed last / duplicate the tab in front / close it: see [The tab menu, and dragging](#the-tab-menu-and-dragging) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project tab (Ctrl+PgDn / Ctrl+PgUp too) |
 | AltGr, then → / ← | Next / previous project tab: tap AltGr (press it and let go), then the arrow. Linux, with a layout that has AltGr |
 | AltGr, then 1 … 9 | Project tab 1 to 9: tap AltGr, then the number. Held down, AltGr and a number still type their character, such as `@` |

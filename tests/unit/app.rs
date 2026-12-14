@@ -2757,8 +2757,15 @@ fn a_right_click_opens_the_files_menu_whose_rows_act_on_that_row() {
     let by_click = Some(Rect::new(at.0, at.1, 1, 1));
     assert!(matches!(&app.modal, Some(Modal::Pick { anchor, .. }) if *anchor == by_click));
     let menu = screen_text(&mut app);
-    let row = |name| file_menu_row(commands::named(name).unwrap());
-    assert!(menu.contains(&row("Files: move to the Trash")) && menu.contains("old.txt"));
+    // A row's label, as its menu shows it. Its keys are a keycap at the end of its row.
+    let row = |name| {
+        let row = file_menu_row(commands::named(name).unwrap());
+        commands::split_row(&row).unwrap().0.to_owned()
+    };
+    let trash = (screen_rows(&mut app).into_iter())
+        .find(|line| line.contains(&row("Files: move to the Trash")));
+    assert!(trash.is_some_and(|line| line.contains(" Delete ")));
+    assert!(menu.contains("old.txt"));
     type_text(&mut app, "rename");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(matches!(&app.modal, Some(Modal::Input { title, .. }) if title == "Rename old.txt to"));
@@ -3311,5 +3318,225 @@ fn a_double_click_renames_a_tab_and_a_tab_dropped_on_another_takes_its_place() {
         app.claude.name(3).as_deref(),
         Some("terminal"),
         "back to its own"
+    );
+}
+
+/// The screen's rows, as `screen_text` draws them.
+fn screen_rows(app: &mut App) -> Vec<String> {
+    let mut terminal = Terminal::new(TestBackend::new(140, 40)).unwrap();
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..40)
+        .map(|row| (0..140).map(|col| buffer[(col, row)].symbol()).collect())
+        .collect()
+}
+
+/// Whether a row of the screen shows `label`, then `keys` as a keycap.
+fn shows_row(rows: &[String], label: &str, keys: &str) -> bool {
+    let cap = format!(" {keys} ");
+    (rows.iter()).any(|row| row.find(label).is_some_and(|at| row[at..].contains(&cap)))
+}
+
+const ALT_SHIFT: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::SHIFT);
+
+#[test]
+fn a_right_click_on_an_editor_tab_opens_its_menu_and_its_keys_reopen_duplicate_and_rename() {
+    use MouseEventKind::Down;
+    let (mut app, dir) = app_in("tab-menu");
+    fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
+    fs::write(dir.join("b.txt"), "b\n").unwrap();
+    app.editor.open(&dir.join("a.txt")).unwrap();
+    app.editor.go_to(1, |_| 2);
+    app.editor.open(&dir.join("b.txt")).unwrap();
+    let paths = |app: &App| -> Vec<PathBuf> {
+        (app.editor.docs.iter())
+            .filter_map(|doc| doc.path.clone())
+            .collect()
+    };
+
+    let a = find_on_screen(&mut app, "a.txt");
+    mouse(&mut app, Down(MouseButton::Right), a);
+    assert_eq!(popover_open(&app), Some(Popover::Tab));
+    assert_eq!(app.editor.active, 0, "the tab clicked shows");
+    let rows = screen_rows(&mut app);
+    for (label, keys) in [
+        ("New tab", "Alt+T"),
+        ("Reopen the tab closed last", "Alt+Shift+T"),
+        ("Duplicate", "Alt+Shift+D"),
+        ("Rename", "Alt+Shift+R"),
+        ("Close", "Alt+W"),
+    ] {
+        assert!(shows_row(&rows, label, keys), "{label} {keys}");
+    }
+    type_text(&mut app, "close");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(paths(&app), [dir.join("b.txt")]);
+
+    press(&mut app, KeyCode::Char('T'), ALT_SHIFT);
+    assert_eq!(paths(&app), [dir.join("b.txt"), dir.join("a.txt")]);
+    let cursor = app.editor.doc().unwrap().buf.cursor;
+    assert_eq!((cursor.line, cursor.col), (1, 2), "back where it was");
+    press(&mut app, KeyCode::Char('T'), ALT_SHIFT);
+    assert_eq!(app.message.as_deref(), Some("No closed tab to reopen"));
+
+    // A copy beside it, with what isn't saved yet.
+    type_text(&mut app, "x");
+    press(&mut app, KeyCode::Char('D'), ALT_SHIFT);
+    let copy = dir.join("a copy.txt");
+    assert_eq!(fs::read_to_string(&copy).unwrap(), "one\ntwxo\n");
+    assert_eq!(app.editor.docs[app.editor.active].path, Some(copy));
+    assert_eq!(fs::read_to_string(dir.join("a.txt")).unwrap(), "one\ntwo\n");
+
+    press(&mut app, KeyCode::Char('R'), ALT_SHIFT);
+    assert!(
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title == "Rename a copy.txt to")
+    );
+}
+
+#[test]
+fn a_right_click_on_a_terminal_tab_opens_its_menu_and_its_keys_reopen_duplicate_and_rename() {
+    use MouseEventKind::Down;
+    let mut app = test_app();
+    screen_text(&mut app); // The first draw starts tab 1.
+    app.claude.new_tab(Kind::Shell, None).unwrap();
+    app.set_focus(Focus::Editor);
+    let kinds =
+        |app: &App| -> Vec<Kind> { app.claude.programs().iter().map(|tab| tab.kind).collect() };
+
+    let two = find_on_screen(&mut app, "2 terminal");
+    mouse(&mut app, Down(MouseButton::Right), two);
+    assert_eq!(popover_open(&app), Some(Popover::Tab));
+    assert_eq!((app.focus, app.claude.active), (Focus::Claude, 1));
+    type_text(&mut app, "duplicate");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(kinds(&app)[1..], [Kind::Shell, Kind::Shell]);
+    assert_eq!(app.claude.active, 2, "the new tab shows");
+
+    app.claude.rename(app.claude.programs()[2].number, "server");
+    app.handle(alt(KeyCode::Char('w')));
+    assert_eq!(app.claude.tabs.len(), 2);
+    press(&mut app, KeyCode::Char('T'), ALT_SHIFT);
+    assert_eq!(kinds(&app)[1..], [Kind::Shell, Kind::Shell]);
+    assert!(screen_text(&mut app).contains("3 server"), "with its name");
+
+    press(&mut app, KeyCode::Char('R'), ALT_SHIFT);
+    assert!(
+        matches!(&app.modal, Some(Modal::Input { title, .. }) if title.starts_with("Rename tab 3 to"))
+    );
+}
+
+#[test]
+fn the_kalipso_window_s_tabs_are_on_the_top_row_with_a_menu_and_move_by_dragging() {
+    use MouseButton::{Left, Middle, Right};
+    use MouseEventKind::{Down, Drag, Up};
+    let mut app = test_app();
+    app.in_window = true;
+    app.window_pane = Some(7);
+    let record = session::window_file(&app.servers.config_path);
+    let write = |tabs: Value| fs::write(&record, json!([{"active": 0, "tabs": tabs}]).to_string());
+    write(json!([
+        {"pane": 3, "root": "/x/tides", "title": "tides", "agents": "1 0 0 0"},
+        {"pane": 7, "root": "/x/harbor", "title": "harbor"},
+        {"pane": 9, "cwd": "/x", "title": "zsh"},
+    ]))
+    .unwrap();
+    app.handle(Event::Tick);
+    let top = screen_rows(&mut app).remove(0);
+    assert!(
+        top.starts_with(" 1: tides ?1  2: harbor  3: zsh  + "),
+        "{top}"
+    );
+    assert!(
+        app.to_terminal
+            .contains(&theme::user_var("KALIPSO_TABS", "1"))
+    );
+
+    app.to_terminal.clear();
+    let zsh = find_on_screen(&mut app, "3: zsh");
+    click(&mut app, zsh);
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_DO", "activate 9 1")
+    );
+    app.to_terminal.clear();
+    mouse(&mut app, Down(Middle), zsh);
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "close 9 2"));
+    app.to_terminal.clear();
+    let plus = app.window_hits.rect(3).unwrap();
+    mouse(&mut app, Down(Left), (plus.x + 1, plus.y));
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "tab 3"));
+
+    // Its menu acts on the tab clicked, not on this one.
+    app.to_terminal.clear();
+    let tides = find_on_screen(&mut app, "1: tides");
+    mouse(&mut app, Down(Right), tides);
+    assert_eq!(popover_open(&app), Some(Popover::ProjectTab));
+    let rows = screen_rows(&mut app);
+    for (label, keys) in [
+        ("New project tab", "Ctrl+Shift+T"),
+        ("Reopen the tab closed last", "Ctrl+Shift+R"),
+        ("Duplicate", "Ctrl+Shift+D"),
+        ("Rename", "Alt+R"),
+        ("Close", "Ctrl+Shift+W"),
+    ] {
+        assert!(shows_row(&rows, label, keys), "{label} {keys}");
+    }
+    type_text(&mut app, "duplicate");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(app.modal.is_none());
+    assert_eq!(
+        app.to_terminal,
+        theme::user_var("KALIPSO_DO", "duplicate 3 4")
+    );
+
+    // Dragged onto another tab, it takes its place, at once.
+    app.to_terminal.clear();
+    mouse(&mut app, Down(Left), tides);
+    mouse(&mut app, Drag(Left), zsh);
+    assert!(app.selection.is_none(), "dragging a tab selects no text");
+    mouse(&mut app, Up(Left), zsh);
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_DO", "move 3 2 5"));
+    let top = screen_rows(&mut app).remove(0);
+    assert!(top.starts_with(" 1: harbor  2: zsh  3: tides ?1 "), "{top}");
+
+    // The window's own Ctrl+Shift+W closes this one, as Ctrl+Q quits.
+    press(
+        &mut app,
+        KeyCode::Char('W'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert!(matches!(&app.modal, Some(Modal::Confirm { title, .. }) if title.ends_with("Quit?")));
+    app.modal = None;
+
+    // Alone in the window, it leaves the tabs to the window's own tab bar.
+    app.to_terminal.clear();
+    write(json!([{"pane": 7, "root": "/x/harbor", "title": "harbor"}])).unwrap();
+    app.handle(Event::Tick);
+    assert!(!screen_text(&mut app).contains("1: harbor"));
+    assert_eq!(app.to_terminal, theme::user_var("KALIPSO_TABS", ""));
+}
+
+#[test]
+fn a_second_tab_on_a_project_starts_afresh_and_leaves_its_session_to_the_first() {
+    let (mut app, dir) = app_in("fresh");
+    fs::write(dir.join("a.txt"), "a\n").unwrap();
+    app.editor.open(&dir.join("a.txt")).unwrap();
+    app.handle(Event::Tick);
+    let path = session::file(&app.servers.config_path, &app.root);
+    let saved = fs::read(&path).unwrap();
+
+    let (tx, _rx) = mpsc::sync_channel(8);
+    let mut second = App::new(dir.clone(), tx.clone());
+    second.servers = Servers::with_config(dir.clone(), tx, app.servers.config_path.clone());
+    second.fresh = true;
+    second.restore_session();
+    assert!(second.editor.docs.is_empty(), "nothing reopened");
+    fs::write(dir.join("b.txt"), "b\n").unwrap();
+    second.editor.open(&dir.join("b.txt")).unwrap();
+    second.handle(Event::Tick);
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        saved,
+        "the first's session is kept"
     );
 }
