@@ -2,6 +2,7 @@
 //! takes it.
 
 use std::env;
+use std::fs;
 use std::io;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use crate::app::Event;
 
@@ -71,6 +72,31 @@ fn version(text: &str) -> Option<[u64; 3]> {
 /// Whether release `tag` is newer than `current`. Tags that aren't plain versions never are.
 pub fn newer(tag: &str, current: &str) -> bool {
     matches!((version(tag), version(current)), (Some(tag), Some(current)) if tag > current)
+}
+
+/// The tag of the last update the user said yes or no to in the Kalipso window, next to
+/// Kalipso's settings file `config`, so its other tabs stop asking too.
+fn answer_file(config: &Path) -> PathBuf {
+    config.with_file_name("update-answered")
+}
+
+/// Notes that the user answered the offer of release `tag`, for the window's other tabs.
+pub fn answer(config: &Path, tag: &str) {
+    let _ = fs::write(answer_file(config), tag);
+}
+
+/// Whether the user answered the offer of release `tag`, in any tab, after `since`.
+pub fn answered(config: &Path, tag: &str, since: SystemTime) -> bool {
+    let file = answer_file(config);
+    fs::metadata(&file)
+        .and_then(|meta| meta.modified())
+        .is_ok_and(|at| at > since)
+        && fs::read_to_string(&file).is_ok_and(|text| text == tag)
+}
+
+/// Since when an answer still stands for a new offer: a "no" lasts until the next hourly check.
+pub fn answers_since() -> SystemTime {
+    SystemTime::now() - EVERY
 }
 
 fn home() -> PathBuf {

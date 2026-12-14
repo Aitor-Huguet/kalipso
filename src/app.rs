@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::SyncSender;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crossterm::event::{
     Event as TermEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
@@ -523,6 +523,8 @@ pub struct App {
     told_selection: Option<(PathBuf, editor::Pos, editor::Pos)>,
     /// A newer release's tag, until it's offered.
     update: Option<String>,
+    /// When an update was last offered, for an answer in another tab to put it away.
+    update_asked: SystemTime,
     /// Seconds since the last input.
     idle: u32,
     /// Escape sequences for the terminal itself, such as a theme's colors, to write before the
@@ -672,6 +674,7 @@ impl App {
             branch: None,
             told_selection: None,
             update: None,
+            update_asked: SystemTime::UNIX_EPOCH,
             idle: 0,
             to_terminal: String::new(),
             themed: false,
@@ -1541,16 +1544,33 @@ impl App {
         self.session = now; // Tried once until it changes again.
     }
 
-    /// Offers an update once the user pauses, with nothing unsaved for a restart to lose.
+    /// Offers an update once the user pauses, with nothing unsaved for a restart to lose. Once the
+    /// user answers it in one of the Kalipso window's tabs, the others stop asking too.
     fn offer_update(&mut self) {
+        if let Some(Modal::Confirm {
+            then: Then::Update(tag),
+            ..
+        }) = &self.modal
+            && self.update_answered(tag, self.update_asked)
+        {
+            self.modal = None;
+            self.needs_draw = true;
+        }
         if self.idle < OFFER_UPDATE_WHEN_IDLE || self.modal.is_some() || self.editor.has_unsaved() {
             return;
         }
         let Some(tag) = self.update.take() else {
             return;
         };
-        self.confirm_update(tag);
-        self.needs_draw = true;
+        if !self.update_answered(&tag, update::answers_since()) {
+            self.confirm_update(tag);
+            self.needs_draw = true;
+        }
+    }
+
+    /// Whether the user said yes or no to release `tag` in a tab of the Kalipso window after `since`.
+    fn update_answered(&self, tag: &str, since: SystemTime) -> bool {
+        self.in_window && update::answered(&self.servers.config_path, tag, since)
     }
 
     /// In the Kalipso window, all its tabs close and it reopens them, each with its session.
@@ -1572,6 +1592,7 @@ impl App {
             title: format!("Kalipso {tag} is out.{stop} Update and reopen?"),
             then: Then::Update(tag),
         });
+        self.update_asked = SystemTime::now();
     }
 
     fn on_installed(&mut self, result: Result<(), String>) {
@@ -3925,15 +3946,24 @@ impl App {
                 }
                 _ => term.on_key(key, &mut false),
             },
-            Modal::Confirm { .. } => match key.code {
-                KeyCode::Char('y' | 'Y') => {
-                    if let Some(Modal::Confirm { then, .. }) = self.modal.take() {
-                        self.finish(then, String::new());
-                    }
+            Modal::Confirm { .. } => {
+                let yes = matches!(key.code, KeyCode::Char('y' | 'Y'));
+                if !yes && !matches!(key.code, KeyCode::Char('n' | 'N') | KeyCode::Esc) {
+                    return;
                 }
-                KeyCode::Char('n' | 'N') | KeyCode::Esc => self.modal = None,
-                _ => {}
-            },
+                let Some(Modal::Confirm { then, .. }) = self.modal.take() else {
+                    return;
+                };
+                // The window's other tabs put the same question away.
+                if let Then::Update(tag) = &then
+                    && self.in_window
+                {
+                    update::answer(&self.servers.config_path, tag);
+                }
+                if yes {
+                    self.finish(then, String::new());
+                }
+            }
             Modal::Wait(_) => {
                 if key.code == KeyCode::Esc {
                     self.modal = None;
