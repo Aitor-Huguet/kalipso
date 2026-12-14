@@ -21,13 +21,13 @@ fn from_home_with_no_project_yet_the_welcome_opens_a_typed_folder() {
     kalipso.keys(sandbox.project.to_str().unwrap());
     kalipso.wait_for("Learn on kalipso.sh");
     kalipso.keys("\r");
-    kalipso.wait_for("1 Files");
+    kalipso.wait_for("1 Explorer");
     assert!(!kalipso.screen().contains("Learn on kalipso.sh"));
     drop(kalipso);
 
     // Its session was saved, so from home it's the project that opens now.
     let kalipso = sandbox.start_in(&sandbox.home, None, &[]);
-    kalipso.wait_for("1 Files");
+    kalipso.wait_for("1 Explorer");
     assert!(!kalipso.screen().contains("Learn on kalipso.sh"));
     drop(kalipso);
 
@@ -58,7 +58,7 @@ fn from_home_the_project_worked_in_last_reopens_with_its_files() {
     });
     fs::write(sandbox.sessions().join("project.json"), saved.to_string()).unwrap();
     let kalipso = sandbox.start_in(&sandbox.home, None, &[]);
-    kalipso.wait_for("1 Files");
+    kalipso.wait_for("1 Explorer");
     kalipso.wait_for("hello.rs");
 }
 
@@ -66,7 +66,7 @@ fn from_home_the_project_worked_in_last_reopens_with_its_files() {
 fn alt_o_asks_then_goes_back_to_the_welcome() {
     let sandbox = Sandbox::new("alt-o");
     let mut kalipso = sandbox.start(&[]);
-    kalipso.wait_for("1 Files");
+    kalipso.wait_for("1 Explorer");
     kalipso.wait_for("claude args:"); // Its tab is open, so Alt+O asks first.
     kalipso.keys(ALT_O);
     kalipso.wait_for("Terminal will be closed. Open another folder?");
@@ -83,7 +83,7 @@ fn the_project_shell_reopens_kalipso_in_the_folder_it_went_to() {
     fs::create_dir_all(&elsewhere).unwrap();
     fs::write(elsewhere.join("notes.md"), "").unwrap();
     let kalipso = sandbox.start(&[]);
-    kalipso.wait_for("1 Files");
+    kalipso.wait_for("1 Explorer");
     kalipso.wait_for("claude args:");
     kalipso.keys(F1);
     kalipso.keys("Project: switch");

@@ -11,7 +11,7 @@ pub enum Place {
     /// Wherever the focus is.
     Here,
     Pane(Focus),
-    /// A tab of the Files pane.
+    /// A tab of the Explorer.
     Left(usize),
 }
 
@@ -42,7 +42,7 @@ pub enum Popover {
     Kalipso,
     /// The Files tab's right-click menu.
     Files,
-    /// The actions of the Files pane's tab that don't fit its row, behind its ….
+    /// The actions of the Explorer's tab that don't fit its row, behind its ….
     Actions,
     /// The right-click menu of an editor or Terminal tab, and of a project's tab.
     Tab,
@@ -167,7 +167,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     keys("Zoom the focused pane", "Alt+Z", Here, &[(Char('z'), ALT)]),
     keys(
-        "Hide or show the Files pane",
+        "Hide or show the Explorer",
         "Ctrl+B",
         Pane(Focus::Editor),
         &[(Char('b'), CTRL)],
@@ -253,7 +253,7 @@ pub const COMMANDS: &[Command] = &[
         "split Right",
     ),
     keys(
-        "First tab, in the Files pane",
+        "First tab, in the Explorer",
         "Alt+Home",
         Here,
         &[(KeyCode::Home, ALT)],
@@ -449,7 +449,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     keys("Files: refresh", "R", Left(0), &[(Char('R'), NONE)]),
     keys(
-        "Files pane: next tab",
+        "Explorer: next tab",
         "Shift+→",
         Pane(Focus::Files),
         &[(KeyCode::Right, SHIFT)],

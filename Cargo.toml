@@ -1,6 +1,6 @@
 [package]
 name = "kalipso-cli"
-version = "0.32.0"
+version = "0.33.0"
 edition = "2024"
 rust-version = "1.89" # What Cargo.lock's dependencies need. install-cli.sh checks it too.
 
@@ -26,6 +26,7 @@ tui-term = "0.3"
 unicode-segmentation = "1"
 unicode-width = "0.2"
 vt100 = "=0.16.2"
+sysinfo = { version = "0.38", default-features = false, features = ["system", "disk", "network"] }
 
 # ratatui's layout solver is about ten times slower unoptimized, which made debug builds lag and
 # the tests that draw take minutes. Optimizing just these two keeps the debug build quick.

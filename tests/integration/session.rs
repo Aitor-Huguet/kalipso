@@ -32,7 +32,7 @@ fn it_starts_with_every_pane_and_quits_leaving_the_terminal_as_it_was() {
     let sandbox = Sandbox::new("session");
     fs::write(sandbox.project.join("hello.rs"), "fn main() {}\n").unwrap();
     let mut kalipso = sandbox.start(&[]);
-    for title in ["1 Files", "2 Editor", "3 Terminal", "hello.rs"] {
+    for title in ["1 Explorer", "2 Editor", "3 Terminal", "hello.rs"] {
         kalipso.wait_for(title);
     }
     kalipso.keys(ALT_LEFT);

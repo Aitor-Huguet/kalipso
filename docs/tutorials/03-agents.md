@@ -61,12 +61,12 @@ yet, Enter opens one. [Skills](../agents.md#skills) lists the folders each agent
 
 Two agents editing the same files trip over each other. Ask each one to work in its own git worktree
 and branch, for example *"make a worktree on a new branch and fix the flaky test there"*. Kalipso's
-Files pane keeps showing your checkout, and its History tab shows their branches as they commit.
+Explorer keeps showing your checkout, and its History tab shows their branches as they commit.
 
 ## Bring their work in
 
 ```keys
-Alt+←, Alt+→  Walk the tabs to the Files pane
+Alt+←, Alt+→  Walk the tabs to the Explorer
 Alt+2  Show its Changes tab
 b  Compare two branches: the agent's, then yours. Type to filter the list
 ```
