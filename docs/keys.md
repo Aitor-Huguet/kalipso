@@ -186,6 +186,8 @@ accepted with Ctrl+S and rejected with Alt+W. More in [Editor](editor.md).
 | Shift+← / Shift+→ | Previous / next tab |
 | Alt+S | Scroll mode: ↑/↓, PgUp/PgDn, Home/End. Esc or `q` leaves |
 | Shift+Enter | New line in the prompt, where the terminal tells it from Enter. Elsewhere Ctrl+J |
+| Ctrl+Backspace / Ctrl+Delete | Delete a word back / forward: sent as Ctrl+W and Alt+D, which Claude Code and the shells take |
+| Ctrl+C | Copy the text a drag highlighted, while it shows. Otherwise it goes to the program |
 
 Every other key goes to the tab's program. More in [Coding agents](agents.md).
 

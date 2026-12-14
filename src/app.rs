@@ -395,6 +395,8 @@ struct TextSelection {
     end: (u16, u16),
     /// Set when the mouse is released. The next draw reads the text and copies it.
     copy: bool,
+    /// The text highlighted in the last draw, for Ctrl+C.
+    text: String,
 }
 
 /// Highlights the text between two screen positions and returns it. It runs like text:
@@ -1551,11 +1553,20 @@ impl App {
         self.needs_draw = true;
     }
 
+    /// In the Kalipso window, all its tabs close and it reopens them, each with its session.
     fn confirm_update(&mut self, tag: String) {
-        let stop = if self.claude.tabs.is_empty() {
-            ""
+        let others = self.other_tabs().len();
+        let unsaved = self.unsaved_tabs();
+        let stop = if others > 0 {
+            let lost = match unsaved.is_empty() {
+                true => String::new(),
+                false => format!(" Unsaved files in {} will be lost.", unsaved.join(", ")),
+            };
+            format!(" All {} tabs will close and reopen.{lost}", others + 1)
+        } else if self.claude.tabs.is_empty() {
+            String::new()
         } else {
-            " Terminal will be closed."
+            " Terminal will be closed.".to_owned()
         };
         self.modal = Some(Modal::Confirm {
             title: format!("Kalipso {tag} is out.{stop} Update and reopen?"),
@@ -1570,6 +1581,13 @@ impl App {
             self.modal = None;
         }
         match result {
+            // The new window waits for this one, whose tabs it reopens, to close.
+            Ok(()) if waiting && self.in_window => match update::relaunch() {
+                Ok(()) => self.ask_window("quit"),
+                Err(err) => {
+                    self.message = Some(format!("Kalipso is updated, but can't reopen: {err}"))
+                }
+            },
             Ok(()) if waiting => {
                 self.reopen = Some(!self.claude.tabs.is_empty());
                 self.should_quit = true;
@@ -3325,7 +3343,18 @@ impl App {
     fn on_key(&mut self, key: KeyEvent) {
         self.needs_draw = true;
         self.message = None;
-        self.selection = None;
+        // Any key puts the highlight away. Ctrl+C copies it, as in VS Code's terminal, rather
+        // than interrupt the program.
+        if let Some(selection) = self.selection.take()
+            && (key.code, key.modifiers) == (KeyCode::Char('c'), KeyModifiers::CONTROL)
+            && !selection.text.trim().is_empty()
+        {
+            self.message = Some(format!(
+                "Copied {} characters.",
+                selection.text.chars().count()
+            ));
+            return self.copy(selection.text);
+        }
         if self.modal.is_some() {
             self.on_modal_key(key);
         } else if self.ask.is_some() {
@@ -3456,18 +3485,14 @@ impl App {
 
     /// The Kalipso window's tabs but this one, as it saved them: see [`session::other_tabs`].
     fn other_tabs(&self) -> Vec<(Option<PathBuf>, bool)> {
-        let pane = std::env::var("WEZTERM_PANE")
-            .ok()
-            .and_then(|pane| pane.parse().ok());
-        match pane {
+        match self.window_pane {
             Some(pane) if self.in_window => session::other_tabs(&self.servers.config_path, pane),
             _ => Vec::new(),
         }
     }
 
-    /// Closes the Kalipso window with all its tabs, which it reopens next time. Their sessions
-    /// are saved as they change, so it only asks first when some tab has unsaved files.
-    fn quit_all(&mut self) {
+    /// The projects of the Kalipso window's tabs that have unsaved files, this one first.
+    fn unsaved_tabs(&self) -> Vec<String> {
         let mut unsaved: Vec<String> = (self.other_tabs().into_iter())
             .filter(|(_, unsaved)| *unsaved)
             .filter_map(|(root, _)| Some(root?.file_name()?.to_string_lossy().into_owned()))
@@ -3475,6 +3500,13 @@ impl App {
         if self.editor.has_unsaved() {
             unsaved.insert(0, self.project_name());
         }
+        unsaved
+    }
+
+    /// Closes the Kalipso window with all its tabs, which it reopens next time. Their sessions
+    /// are saved as they change, so it only asks first when some tab has unsaved files.
+    fn quit_all(&mut self) {
+        let unsaved = self.unsaved_tabs();
         if unsaved.is_empty() {
             return self.ask_window("quit");
         }
@@ -4725,6 +4757,7 @@ impl App {
                     start: position,
                     end: position,
                     copy: false,
+                    text: String::new(),
                 });
             }
             MouseEventKind::Drag(MouseButton::Left) => {
@@ -4782,7 +4815,9 @@ impl App {
             return;
         }
         let text = read_selection(frame.buffer_mut(), rect, selection.start, selection.end);
-        if std::mem::take(&mut selection.copy) && !text.trim().is_empty() {
+        let copy = std::mem::take(&mut selection.copy);
+        selection.text = text.clone();
+        if copy && !text.trim().is_empty() {
             self.message = Some(format!("Copied {} characters.", text.chars().count()));
             self.copy(text);
         }
