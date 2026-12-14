@@ -28,7 +28,7 @@ export type Facts = {
 export type Page = {
   url: string; // relative to the site root, like "docs/cli/"
   title: string;
-  file: string; // its name in the Files pane
+  file: string; // its name in the Explorer
   src: string; // its Markdown under docs/, or "" when generated
   group: 'docs' | 'tutorials';
   summary: string;
@@ -116,7 +116,7 @@ ${scripts}
 ${o.body}
 ${o.bodyClass === 'docs' ? '' : siteFooter(f, root)}
 <footer class="foot">
-  <span class="btns">${o.bodyClass === 'docs' ? '<button data-cmd="files" class="narrow">Files</button><button data-cmd="term" class="narrow">Terminal</button>' : ''}${f.footer.map(footerButton).join('')}</span>
+  <span class="btns">${o.bodyClass === 'docs' ? '<button data-cmd="files" class="narrow">Explorer</button><button data-cmd="term" class="narrow">Terminal</button>' : ''}${f.footer.map(footerButton).join('')}</span>
   <span class="ticker" id="ticker" aria-live="off"></span>
   <button class="branch" data-pop="git" aria-haspopup="true">⎇ main</button>
   <button class="ver" data-pop="kalipso" aria-haspopup="true" title="Kalipso: version and updates"><span id="ver">v${f.version}</span> <i>▴</i></button>
@@ -178,7 +178,7 @@ const KEYS: [string, string, string, boolean][] = [
   ['Previous tab, back into the previous pane', 'Alt+←', 'prev', true],
   ['Go to a tab of the focused pane, by number', 'Alt+1…9', '', true],
   ['Zoom the focused pane', 'Alt+Z', 'zoom', true],
-  ['Hide or show the Files pane', 'Ctrl+B', 'files', true],
+  ['Hide or show the Explorer', 'Ctrl+B', 'files', true],
   ['Search the docs', 'Ctrl+P or /', 'find', false],
   ['Show every command', 'F1', 'palette', false],
   ['Previous or next page', 'Alt+PgUp/PgDn', '', true],
@@ -301,8 +301,8 @@ export function ide(f: Facts, root: string, page: Page, pages: Page[]) {
     ? `<a class="edit" href="${GITHUB}/edit/main/docs/${page.src}">Edit ${esc(page.src)} on GitHub ↗</a>`
     : '';
   return `<main class="ide" id="main">
-  <section class="pane files" data-pane="1" aria-label="Files">
-    <b class="ptitle"><span>1</span> Files</b>
+  <section class="pane files" data-pane="1" aria-label="Explorer">
+    <b class="ptitle"><span>1</span> Explorer</b>
     <div class="ptabs" role="tablist"><button role="tab" class="on" data-tab="tree">Files</button><button role="tab" data-tab="outline">Outline</button></div>
     <div class="pbody" tabindex="-1">
       <ul class="tree" data-tab="tree">${group('docs')}${group('tutorials')}</ul>
@@ -509,7 +509,7 @@ export function home(f: Facts, root: string) {
   <header class="head"><h2>Watch it work.</h2><p>One real flow, replayed: find a file, hand it to Claude, accept the diff, let Claude write the commit, open another tab. Every key on screen is the real one.</p></header>
   <div class="demo" id="demo">
     <div class="screen" id="screen">
-      <div class="dp" data-p="1"><b class="dt">1 Files</b><div class="dtabs"></div><pre class="dbody"></pre></div>
+      <div class="dp" data-p="1"><b class="dt">1 Explorer</b><div class="dtabs"></div><pre class="dbody"></pre></div>
       <div class="dp" data-p="2"><b class="dt">2 Editor</b><b class="dname">tide</b><div class="dtabs"></div><pre class="dbody"></pre></div>
       <div class="dp" data-p="3"><b class="dt">3 Terminal</b><div class="dtabs"></div><pre class="dbody"></pre></div>
       <div class="dfoot"></div>

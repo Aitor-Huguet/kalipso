@@ -186,7 +186,7 @@ const foot = (hints = '') =>
   (footEl.innerHTML = `<span class="mode">${mode}</span><b>Find</b><b>Search</b><b>Keys▴</b><b>Claude▴</b><b>Skills▴</b><b>Git▴</b><b>Theme▴</b><span style="flex:1">${hints}</span>${branch}<span>v${VERSION}</span>`);
 function focus(n: number) {
   panes.forEach((p, i) => p.classList.toggle('on', i === n - 1));
-  mode = ['', 'Files', 'Editor', 'Terminal'][n];
+  mode = ['', 'Explorer', 'Editor', 'Terminal'][n];
   foot();
 }
 function pop(title: string, html = '') {
@@ -249,7 +249,7 @@ type Step = { chapter?: string; caption: string; hold: number; run: () => Promis
 const STEPS: Step[] = [
   {
     chapter: 'open',
-    caption: '<b>kalipso ~/code/tide</b> opens the project in three panes: Files, Editor and Terminal.',
+    caption: '<b>kalipso ~/code/tide</b> opens the project in three panes: Explorer, Editor and Terminal.',
     hold: 2200,
     run() {
       branch = '<b class="mg">⎇ main</b>';
@@ -355,7 +355,7 @@ const STEPS: Step[] = [
   },
   {
     chapter: 'commit',
-    caption: '<b>Alt+←</b> walks back into the Files pane, and <b>Alt+2</b> picks its Changes tab: every changed file, with its lines.',
+    caption: '<b>Alt+←</b> walks back into the Explorer, and <b>Alt+2</b> picks its Changes tab: every changed file, with its lines.',
     hold: 1400,
     async run() {
       await press('Alt+←');
