@@ -49,7 +49,8 @@ and "New Codex tab".
 A terminal tab's zsh or bash prompt shows the git branch of the folder it's in after the directory,
 `┌──(kali㉿kali)-[~/labs/kalipso]-[dev]` with Kali's prompt, and the commit when no branch is checked
 out. Your own startup files run as usual; prompts that already show git, such as Starship's or
-Oh My Zsh themes', are left as they are.
+Oh My Zsh themes', are left as they are. `x` and Enter closes a zsh or bash terminal, in the
+Kalipso window's own panes too, unless `x` is already something of yours.
 
 Drag a tab onto another to put it there. A double click names a tab, in place of its program's
 title (`3 server`, say); an empty name gives the title back. The name is saved with the session,

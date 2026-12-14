@@ -181,3 +181,41 @@ fn shells_get_the_hook_and_zsh_its_startup_files() {
         assert_eq!(own, "/home/someone/.config/zsh");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn x_exits_unless_it_is_the_users_already() {
+    let dir = repo("x");
+    let zsh = |before: &str| {
+        run(
+            "zsh",
+            &["-f", "-c", &format!("{before}\n{}\nwhence -v x", ZSH[3].1)],
+            &dir,
+            &[],
+        )
+    };
+    let bash = |before: &str| {
+        run(
+            "bash",
+            // Interactive, as a terminal's bash is, it sees aliases.
+            &[
+                "-c",
+                &format!("shopt -s expand_aliases\n{before}\n{BASH}\nalias x"),
+            ],
+            &dir,
+            &[],
+        )
+    };
+    if let Some(out) = zsh("") {
+        assert_eq!(out, "x is an alias for exit\n");
+        assert!(
+            zsh("x() { :; }")
+                .unwrap()
+                .starts_with("x is a shell function")
+        );
+    }
+    if let Some(out) = bash("") {
+        assert_eq!(out, "alias x='exit'\n");
+        assert_eq!(bash("alias x=xdg-open").unwrap(), "alias x='xdg-open'\n");
+    }
+}

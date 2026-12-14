@@ -2,7 +2,7 @@
 //!
 //! zsh starts with a ZDOTDIR of kalipso-cli's own, whose startup files run the user's own and
 //! then hook the prompt, and bash with a PROMPT_COMMAND that hooks it. Other shells, and prompts
-//! that show git already or no directory, are left as they are.
+//! that show git already or no directory, are left as they are. Both also get `x` as `exit`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
