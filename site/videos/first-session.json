@@ -2,10 +2,10 @@
   "duration": 63.1,
   "chapters": {
     "open-a-project": 0.1,
-    "move-between-tabs-and-panes": 7.9,
+    "move-between-tabs-and-panes": 8,
     "open-a-file": 21.4,
     "ask-claude-about-it": 26.4,
-    "accept-or-reject-a-change": 37.2,
-    "leave-and-come-back": 51.8
+    "accept-or-reject-a-change": 37.1,
+    "leave-and-come-back": 52.1
   }
 }

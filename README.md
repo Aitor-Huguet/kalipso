@@ -22,7 +22,7 @@ the tool, model and skills that suit its task.
 
 </div>
 
-![kalipso-cli with the Files tree on the left, src/claude.rs open in the editor with twelve lines selected, and Claude Code on the right, whose prompt shows those twelve selected lines](docs/screenshot.png)
+![kalipso-cli with the Explorer on the left, showing the Files tree, src/claude.rs open in the editor with twelve lines selected, and Claude Code on the right, whose prompt shows those twelve selected lines](docs/screenshot.png)
 
 <sub>kalipso-cli on its own repository, in the Kalipso window's default theme. Claude Code sees the
 lines selected in the editor.</sub>

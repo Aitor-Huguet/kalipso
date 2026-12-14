@@ -486,7 +486,7 @@ export const SCENES: Scene[] = [
       await k.wait(5);
       await k.press('y', 'Make them, with your own git, identity and hooks', 'y', 2.5);
       k.chapter('open-a-pull-request');
-      await k.click('Files');
+      await k.click('Explorer');
       await k.wait(0.4);
       k.key('alt+2');
       await k.wait(0.8);
@@ -497,7 +497,7 @@ export const SCENES: Scene[] = [
       await k.wait(5);
       await k.press('n', 'Not yet: y pushes the branch and opens it with gh', 'n', 1.5);
       k.chapter('look-back');
-      await k.click('Files');
+      await k.click('Explorer');
       await k.wait(0.4);
       k.key('alt+2');
       await k.wait(0.6);
