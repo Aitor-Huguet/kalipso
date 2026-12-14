@@ -76,8 +76,10 @@ catch keys meant for the editor or Claude, and reopening can't lose work.
 - **`y`** runs the installer in the background: `install.sh` if the Kalipso program is installed, as
   it updates kalipso-cli too, or else `install-cli.sh`. Esc while it runs keeps you working, and the
   update takes effect the next time you open Kalipso.
-- **Then it reopens** in the same folder: a new Kalipso window if it ran in one, or the new
-  kalipso-cli in the same terminal. Claude carries on with the conversation it had open.
+- **Then it reopens** in the same folder, with Claude carrying on with the conversation it had
+  open. In the Kalipso window, `y` in any project tab closes all its tabs, and the new version's
+  window opens them again, each project with its files and Terminal tabs. Elsewhere the new
+  kalipso-cli opens in the same terminal.
 - **`n`** dismisses it until the next hourly check.
 
 If the installer fails, the status line shows its last line, and the next check asks again. You can
