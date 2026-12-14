@@ -82,8 +82,17 @@ marks the current one. A row that runs a command shows its keys at the end, as a
   100% (70% by default). Also whether the Explorer shows dotfiles and ignored files, and whether
   the footer shows market quotes.
 - **Theme**: themes and accent colors, tried out as you move over them. See [Themes](#themes).
-- **Stats**: files, lines by language, TODOs, problems in open files, commits, the latest tag,
-  contributors, branches, stashes and the remote.
+- **Stats**: three tabs, switched with ←/→ or a click.
+  - **Repo**: files, lines by language, TODOs, problems in open files, commits, the latest tag,
+    contributors, branches, stashes and the remote.
+  - **Machine**: small live charts of the CPU, RAM, GPU, disk and network (download and upload).
+    The GPU is an NVIDIA one's, through `nvidia-smi`, or an AMD one's. An NVIDIA GPU that's
+    powered down shows as asleep rather than being woken to ask.
+  - **Kalipso**: what this Kalipso uses, with every program it started: in the Kalipso window,
+    the window and all its project tabs. Charts of its CPU, RAM, disk and processes, then each
+    project tab's CPU and RAM, and the programs using the most RAM.
+
+  Charts are measured once a second, only while the popover is open.
 
 ### Market quotes
 

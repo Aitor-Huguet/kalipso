@@ -196,6 +196,8 @@ pub enum Event {
     PrDraft(Result<changes::PrDraft, String>),
     /// The Stats popover's rows from `stats::collect`.
     Stats(Vec<String>),
+    /// The Stats popover's charts, from `stats::watch`.
+    Usage(stats::Usage),
     /// The skills the Claude conversation with this id has called, from `skills::used`.
     SkillsUsed(String, HashSet<String>),
     /// A git action from the Changes or History tab finished, with what to tell the user.
@@ -544,6 +546,10 @@ pub struct App {
     session: Value,
     /// The Stats popover's last rows from `stats::collect`.
     stats: Vec<String>,
+    /// The Stats popover's tab, an index into `stats::TABS`.
+    stats_tab: usize,
+    /// The Machine and Kalipso tabs' last charts.
+    usage: stats::Usage,
     /// The Skills popover's agents, skills and rows.
     skills: skills::View,
     /// Whether to look for updates.
@@ -571,7 +577,7 @@ pub struct App {
     /// The window's opacity in percent, and whether this runs in the Kalipso window, which can
     /// change it.
     opacity: u8,
-    in_window: bool,
+    pub in_window: bool,
     /// What the Kalipso window was last told of where Alt+←/→ would leave Kalipso, and how many
     /// times it was asked to do something, to tell each ask from the last.
     edge_sent: Option<&'static str>,
@@ -676,6 +682,8 @@ impl App {
             previewing: false,
             session: Value::Null,
             stats: Vec::new(),
+            stats_tab: stats::REPO,
+            usage: stats::Usage::default(),
             skills: skills::View::default(),
             auto_update: true,
             quotes: Vec::new(),
@@ -895,7 +903,10 @@ impl App {
             }
             Popover::Stats => {
                 self.count_stats();
-                (format!("Stats: {}", self.project_name()), self.stats_rows())
+                (
+                    format!("Stats: {}", self.project_name()),
+                    self.stats_items(),
+                )
             }
             Popover::Markets => (self.markets_title(), self.markets_rows()),
             Popover::Skills => {
@@ -1276,7 +1287,42 @@ impl App {
         }
     }
 
-    /// The Stats popover's rows: what's known now, then the last count.
+    /// The Stats popover's rows: the Repo tab's, as the others draw charts instead.
+    fn stats_items(&self) -> Vec<String> {
+        match self.stats_tab {
+            stats::REPO => self.stats_rows(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Puts the Stats popover's rows for its tab in it, if it's open.
+    fn refresh_stats(&mut self) {
+        let rows = self.stats_items();
+        if let Some(Modal::Pick {
+            then: Then::Popover(Popover::Stats),
+            items,
+            filter,
+            shown,
+            selected,
+            ..
+        }) = &mut self.modal
+        {
+            *shown = rank(&rows, filter);
+            *items = rows;
+            *selected = (*selected).min(shown.len().saturating_sub(1));
+            self.needs_draw = true;
+        }
+    }
+
+    /// The Stats popover's tab `tab`: Repo, Machine or Kalipso.
+    fn change_stats_tab(&mut self, tab: usize) {
+        if tab < stats::TABS.len() {
+            self.stats_tab = tab;
+            self.refresh_stats();
+        }
+    }
+
+    /// The Stats popover's Repo rows: what's known now, then the last count.
     fn stats_rows(&self) -> Vec<String> {
         let mut rows = Vec::new();
         if self.repo {
@@ -3162,21 +3208,12 @@ impl App {
             }
             Event::Stats(rows) => {
                 self.stats = rows;
-                let rows = self.stats_rows();
-                if let Some(Modal::Pick {
-                    then: Then::Popover(Popover::Stats),
-                    items,
-                    filter,
-                    shown,
-                    selected,
-                    ..
-                }) = &mut self.modal
-                {
-                    *shown = rank(&rows, filter);
-                    *items = rows;
-                    *selected = (*selected).min(shown.len().saturating_sub(1));
-                    self.needs_draw = true;
-                }
+                self.refresh_stats();
+            }
+            Event::Usage(usage) => {
+                self.usage = usage;
+                self.needs_draw |=
+                    self.stats_tab != stats::REPO && self.popover() == Some(Popover::Stats);
             }
             Event::SkillsUsed(session, used) => {
                 let active = self.claude.programs().into_iter().find(|tab| tab.active);
@@ -3894,7 +3931,7 @@ impl App {
                     KeyCode::Enter => return self.choose(),
                     KeyCode::Tab => return self.toggle_skill(),
                     KeyCode::Left | KeyCode::Right => {
-                        return self.step_timeframe(key.code == KeyCode::Right);
+                        return self.step_tab(key.code == KeyCode::Right);
                     }
                     KeyCode::Up => *selected = selected.saturating_sub(1),
                     KeyCode::Down => *selected = (*selected + 1).min(last),
@@ -3921,20 +3958,39 @@ impl App {
         }
     }
 
-    /// ← or → in the Markets popover: the timeframe before or after, if there is one.
-    fn step_timeframe(&mut self, later: bool) {
-        if let Some(Modal::Pick {
-            then: Then::Popover(Popover::Markets),
-            ..
-        }) = self.modal
-        {
-            let timeframe = match later {
-                true => Some(self.timeframe + 1),
-                false => self.timeframe.checked_sub(1),
-            };
-            if let Some(timeframe) = timeframe {
-                self.change_timeframe(timeframe);
-            }
+    /// ← or → in a popover with tabs: the tab before or after, if there is one.
+    fn step_tab(&mut self, later: bool) {
+        let now = match self.popover() {
+            Some(Popover::Markets) => self.timeframe,
+            Some(Popover::Stats) => self.stats_tab,
+            _ => return,
+        };
+        let tab = match later {
+            true => Some(now + 1),
+            false => now.checked_sub(1),
+        };
+        if let Some(tab) = tab {
+            self.pick_tab(tab);
+        }
+    }
+
+    /// A popover's tab `tab`: the Markets popover's timeframe, or the Stats popover's tab.
+    fn pick_tab(&mut self, tab: usize) {
+        match self.popover() {
+            Some(Popover::Markets) => self.change_timeframe(tab),
+            Some(Popover::Stats) => self.change_stats_tab(tab),
+            _ => {}
+        }
+    }
+
+    /// The footer popover that's open, if one is.
+    fn popover(&self) -> Option<Popover> {
+        match self.modal {
+            Some(Modal::Pick {
+                then: Then::Popover(kind),
+                ..
+            }) => Some(kind),
+            _ => None,
         }
     }
 
@@ -4066,7 +4122,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.needs_draw = true;
                 if let Some(tab) = tab {
-                    return self.change_timeframe(tab);
+                    return self.pick_tab(tab);
                 }
                 if let Some(row) = row {
                     *selected = row;
@@ -4742,6 +4798,11 @@ impl App {
     }
 
     pub fn draw(&mut self, frame: &mut Frame) {
+        // The machine is measured only while the Stats popover is open.
+        stats::show(match self.popover() {
+            Some(Popover::Stats) => self.stats_tab,
+            _ => stats::CLOSED,
+        });
         let active = (self.editor.docs.get(self.editor.active)).and_then(|doc| doc.path.as_deref());
         self.files.set_active(active);
         let (files, claude) = self.shown_widths();
@@ -4788,12 +4849,18 @@ impl App {
             (self.modal_area, self.modal_hits) = draw_shell(frame, term, &shown, self.anchor);
         } else if let Some(modal) = &self.modal {
             let timeframes = market::TIMEFRAMES.map(|(label, ..)| label.to_owned());
-            let tabs = match modal {
-                Modal::Pick {
-                    then: Then::Popover(Popover::Markets),
-                    ..
-                } => Some((&timeframes[..], self.timeframe)),
-                _ => None,
+            let stats_tabs = stats::TABS.map(str::to_owned);
+            let (tabs, tiles) = match self.popover() {
+                Some(Popover::Markets) => (Some((&timeframes[..], self.timeframe)), None),
+                Some(Popover::Stats) => {
+                    let tiles = match self.stats_tab {
+                        stats::MACHINE => Some(&self.usage.machine[..]),
+                        stats::KALIPSO => Some(&self.usage.kalipso[..]),
+                        _ => None,
+                    };
+                    (Some((&stats_tabs[..], self.stats_tab)), tiles)
+                }
+                _ => (None, None),
             };
             let is_set = |index, item: &str| match modal {
                 Modal::Pick {
@@ -4803,7 +4870,7 @@ impl App {
                 _ => self.is_set(item),
             };
             (self.modal_area, self.modal_hits, self.modal_tabs) =
-                draw_modal(frame, modal, self.anchor, &is_set, tabs);
+                draw_modal(frame, modal, self.anchor, &is_set, tabs, tiles);
         }
         // The chart of the quote under the mouse, or picked by the keys.
         if let Some(quote) = self.picked_quote()

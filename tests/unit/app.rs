@@ -670,7 +670,7 @@ fn the_markets_tabs_pick_the_timeframe_of_the_changes() {
     let footer = row_text(&render(&mut app, 220, 30), 29);
     assert!(footer.contains(" MN BTC 48,111.61 ▼2.99% "), "{footer}");
     for _ in 0..20 {
-        app.step_timeframe(false);
+        app.step_tab(false);
     }
     assert_eq!(label(&app), "MN", "only in the Markets popover");
     app.run_command(commands::popover_command(Popover::Markets));
@@ -1013,6 +1013,51 @@ fn the_stats_popover_fills_in_when_counted() {
     app.handle(Event::Stats(vec![stats::row("Files", 3)]));
     assert!(rows(&app).contains(&stats::row("Files", 3)));
     assert!(!rows(&app).contains(&"Counting...".to_owned()));
+}
+
+#[test]
+fn the_stats_popover_has_machine_and_kalipso_tabs_of_small_charts() {
+    let mut app = test_app();
+    app.open_popover(Popover::Stats);
+    assert!(screen_text(&mut app).contains(" Repo  Machine  Kalipso "));
+    press(&mut app, KeyCode::Right, KeyModifiers::NONE);
+    assert_eq!(app.stats_tab, stats::MACHINE);
+    assert!(
+        screen_text(&mut app).contains("Measuring..."),
+        "until it's sampled"
+    );
+
+    let tile = |title, value: &str, lines: &[&str]| stats::Tile {
+        title,
+        value: value.into(),
+        detail: "load 0.5".into(),
+        history: vec![10, 50, 100],
+        max: 100,
+        lines: lines.iter().map(|line| line.to_string()).collect(),
+    };
+    app.handle(Event::Usage(stats::Usage {
+        machine: vec![tile("CPU", "42%", &[]), tile("RAM", "61%", &[])],
+        kalipso: vec![tile("Programs", "by RAM", &["wezterm-gui   512M"])],
+    }));
+    let screen = screen_text(&mut app);
+    for wanted in [" CPU ", "42%", "load 0.5", " RAM ", "61%", "█"] {
+        assert!(screen.contains(wanted), "{wanted}: {screen}");
+    }
+    assert!(!screen.contains("wezterm-gui"), "that's the Kalipso tab's");
+
+    let kalipso = find_on_screen(&mut app, "Kalipso ");
+    click(&mut app, kalipso);
+    assert_eq!(app.stats_tab, stats::KALIPSO);
+    let screen = screen_text(&mut app);
+    assert!(screen.contains(" Programs ") && screen.contains("wezterm-gui   512M"));
+    for _ in 0..5 {
+        press(&mut app, KeyCode::Left, KeyModifiers::NONE);
+    }
+    assert_eq!(app.stats_tab, stats::REPO, "it stops at the first");
+    assert!(
+        screen_text(&mut app).contains("Problems"),
+        "the Repo tab's rows"
+    );
 }
 
 #[test]
