@@ -18,7 +18,7 @@ const CTRL_S: &str = "\x13";
 fn connected(sandbox: &Sandbox) -> (Kalipso, Claude) {
     fs::write(sandbox.project.join("hello.txt"), "hello from disk\n").unwrap();
     let kalipso = sandbox.start(&[]);
-    kalipso.wait_for("1 Files");
+    kalipso.wait_for("1 Explorer");
     let (port, info, _) = lock_file(&sandbox.lock_dir());
     let mut claude = Claude::connect(port, info["authToken"].as_str().unwrap()).unwrap();
     let init = claude.request("initialize", json!({"protocolVersion": "2024-11-05"}));
