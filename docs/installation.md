@@ -7,13 +7,13 @@ Once installed, Kalipso keeps itself up to date: see [Updates](installation.md#u
 **Linux x86_64 and Apple silicon Macs:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alexcolls/kalipso/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/nexow-ai/kalipso/main/install.sh | sh
 ```
 
 **Windows x86_64, in PowerShell:**
 
 ```powershell
-irm https://raw.githubusercontent.com/alexcolls/kalipso/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/nexow-ai/kalipso/main/install.ps1 | iex
 ```
 
 Kalipso then appears with your applications, and `kalipso [directory]` opens a window from a shell.
@@ -26,7 +26,7 @@ On Linux and macOS, `install.sh` also installs
 To install it on its own, for any terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alexcolls/kalipso/main/install-cli.sh | sh
+curl -fsSL https://raw.githubusercontent.com/nexow-ai/kalipso/main/install-cli.sh | sh
 ```
 
 This installs the latest release to `~/.local/bin` and adds that folder to your `PATH` if it isn't
@@ -41,13 +41,13 @@ there yet.
 
 ### Manual install
 
-Download a build from [Releases](https://github.com/alexcolls/kalipso/releases), unpack it, and put
+Download a build from [Releases](https://github.com/nexow-ai/kalipso/releases), unpack it, and put
 `kalipso-cli` on your `PATH`.
 
 ### From source
 
 ```sh
-git clone https://github.com/alexcolls/kalipso && cd kalipso
+git clone https://github.com/nexow-ai/kalipso && cd kalipso
 cargo run --release -- path/to/project
 ```
 

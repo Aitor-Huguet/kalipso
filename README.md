@@ -9,15 +9,15 @@
 Files, editor, git and as many agent sessions as you like in one keyboard-driven window, each with
 the tool, model and skills that suit its task.
 
-[![CI](https://github.com/alexcolls/kalipso/actions/workflows/ci.yml/badge.svg)](https://github.com/alexcolls/kalipso/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/alexcolls/kalipso)](https://github.com/alexcolls/kalipso/releases)
+[![CI](https://github.com/nexow-ai/kalipso/actions/workflows/ci.yml/badge.svg)](https://github.com/nexow-ai/kalipso/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nexow-ai/kalipso)](https://github.com/nexow-ai/kalipso/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [Install](#install) ·
 [Keys](#keys-to-know) ·
 [Features](#features) ·
 [Documentation](https://kalipso.sh/) ·
-[Releases](https://github.com/alexcolls/kalipso/releases) ·
+[Releases](https://github.com/nexow-ai/kalipso/releases) ·
 [Built with](#built-with)
 
 </div>
@@ -59,19 +59,19 @@ Kalipso is two programs that work well together:
 **Kalipso, with kalipso-cli included** (Linux and macOS):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alexcolls/kalipso/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/nexow-ai/kalipso/main/install.sh | sh
 ```
 
 **Kalipso on Windows**, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/alexcolls/kalipso/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/nexow-ai/kalipso/main/install.ps1 | iex
 ```
 
 **kalipso-cli on its own**, for the terminal you already use:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/alexcolls/kalipso/main/install-cli.sh | sh
+curl -fsSL https://raw.githubusercontent.com/nexow-ai/kalipso/main/install-cli.sh | sh
 kalipso-cli path/to/project
 ```
 
@@ -279,7 +279,7 @@ to their authors and contributors.
 Issues and pull requests are welcome.
 
 ```sh
-git clone https://github.com/alexcolls/kalipso && cd kalipso
+git clone https://github.com/nexow-ai/kalipso && cd kalipso
 cargo run --release -- path/to/project   # run it from source
 tests/run.sh                             # unit, integration, e2e (tmux) and installer tests
 ```
