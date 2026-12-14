@@ -6,7 +6,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = 
 const $$ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T>(sel)];
 const ROOT = document.body.dataset.root ?? '';
 const VERSION = document.body.dataset.version ?? '';
-const REPO = 'alexcolls/kalipso';
+const REPO = 'nexow-ai/kalipso';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const store = {
   get<T>(key: string, fallback: T): T {
