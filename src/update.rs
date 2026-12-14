@@ -85,18 +85,18 @@ pub fn answer(config: &Path, tag: &str) {
     let _ = fs::write(answer_file(config), tag);
 }
 
-/// Whether the user answered the offer of release `tag`, in any tab, after `since`.
-pub fn answered(config: &Path, tag: &str, since: SystemTime) -> bool {
+/// The release the user last answered in the Kalipso window, and when by the file's time, which
+/// is a few milliseconds coarser than the clock: so a tab tells a new answer by the file changing.
+pub fn last_answer(config: &Path) -> Option<(String, SystemTime)> {
     let file = answer_file(config);
-    fs::metadata(&file)
-        .and_then(|meta| meta.modified())
-        .is_ok_and(|at| at > since)
-        && fs::read_to_string(&file).is_ok_and(|text| text == tag)
+    let at = fs::metadata(&file).and_then(|meta| meta.modified()).ok()?;
+    Some((fs::read_to_string(&file).ok()?, at))
 }
 
-/// Since when an answer still stands for a new offer: a "no" lasts until the next hourly check.
-pub fn answers_since() -> SystemTime {
-    SystemTime::now() - EVERY
+/// Whether an answer to release `tag` still stands for a new offer: a "no" lasts until the next
+/// hourly check.
+pub fn still_answered(answer: &(String, SystemTime), tag: &str) -> bool {
+    answer.0 == tag && answer.1.elapsed().is_ok_and(|age| age < EVERY)
 }
 
 fn home() -> PathBuf {
@@ -106,6 +106,9 @@ fn home() -> PathBuf {
 /// Runs the latest installer in the background and sends `Event::Installed`. The Kalipso
 /// program's installer if it's installed, as it brings kalipso-cli too.
 pub fn install(tx: SyncSender<Event>) {
+    if cfg!(test) {
+        return; // Tests mustn't install over the user's Kalipso.
+    }
     thread::spawn(move || {
         let script = if home().join(".local/bin/kalipso").is_symlink() {
             "install.sh"
