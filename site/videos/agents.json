@@ -1,11 +1,11 @@
 {
-  "duration": 66.4,
+  "duration": 65.2,
   "chapters": {
     "open-a-tab-for-another-agent": 0.1,
-    "switch-between-them": 17.4,
-    "give-each-session-its-own-model": 22.4,
-    "use-their-skills": 32.9,
-    "give-each-agent-its-own-branch": 42.9,
-    "bring-their-work-in": 48.6
+    "switch-between-them": 17.3,
+    "give-each-session-its-own-model": 22.2,
+    "use-their-skills": 32.2,
+    "give-each-agent-its-own-branch": 41.9,
+    "bring-their-work-in": 47.6
   }
 }
