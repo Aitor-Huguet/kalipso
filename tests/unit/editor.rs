@@ -556,3 +556,44 @@ fn an_image_opens_as_a_picture_that_is_never_saved() {
     assert!(editor.docs[0].save_to(&path).is_err());
     assert_eq!(fs::read(&path).unwrap(), before);
 }
+
+#[test]
+fn a_double_click_selects_the_word_under_it() {
+    let dir = temp_dir("double-click");
+    let path = dir.join("main.rs");
+    fs::write(&path, "let foo_bar = a.b;\n\n").unwrap();
+    let mut editor = Editor::default();
+    editor.open(&path).unwrap();
+    screen(&mut editor, 60, 8);
+    let gutter = editor.gutter;
+    let click = |col: u16| MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: gutter + col,
+        row: 1, // under the tab row
+        modifiers: KeyModifiers::NONE,
+    };
+    let selected = |editor: &Editor| editor.docs[0].buf.selected_text();
+
+    editor.on_mouse(click(6));
+    assert_eq!(selected(&editor), None, "one click only moves the cursor");
+    editor.on_mouse(click(6));
+    assert_eq!(selected(&editor).as_deref(), Some("foo_bar"));
+    editor.on_mouse(click(6));
+    assert_eq!(selected(&editor), None, "a third click starts over");
+
+    // Symbols select as runs of their own; past the end of a line, its last word.
+    editor.on_mouse(click(12));
+    editor.on_mouse(click(12));
+    assert_eq!(selected(&editor).as_deref(), Some("="));
+    editor.on_mouse(click(30));
+    editor.on_mouse(click(30));
+    assert_eq!(selected(&editor).as_deref(), Some(";"));
+
+    // An empty line has nothing to select.
+    let mut buf = Buffer::from_text("a\n\nb");
+    buf.select_word(Pos { line: 1, col: 0 });
+    assert_eq!(
+        (buf.selection(), buf.cursor),
+        (None, Pos { line: 1, col: 0 })
+    );
+}
