@@ -110,29 +110,43 @@ pub fn install(tx: SyncSender<Event>) {
     });
 }
 
-/// Opens the updated Kalipso in `root`: a new window when this runs in one, as this one closes
-/// when kalipso-cli exits, or else kalipso-cli again in this terminal. With `resume`, Claude
-/// continues its conversation.
-pub fn reopen(root: &Path, resume: bool) -> io::Result<()> {
-    let program = |path| {
-        let mut command = Command::new(path);
-        command.arg(root);
-        if resume {
-            command.env(CONTINUE_VAR, "1");
-        }
-        command
-    };
-    match env::var_os(APP_VAR) {
-        // In its own process group, so it outlives this window.
-        Some(app) => program(app)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .spawn()
-            .map(drop),
-        None => Err(program(home().join(".local/bin/kalipso-cli").into()).exec()),
+/// Opens the updated kalipso-cli in `root`, in this terminal. With `resume`, Claude continues its
+/// conversation. Returns only if it couldn't.
+pub fn reopen(root: &Path, resume: bool) -> io::Error {
+    let mut command = Command::new(home().join(".local/bin/kalipso-cli"));
+    command.arg(root);
+    if resume {
+        command.env(CONTINUE_VAR, "1");
     }
+    command.exec()
+}
+
+/// Opens the updated Kalipso window once this one's program has quit, as a new one started
+/// meanwhile would open in it. Started from home, it reopens the tabs this one had, each with its
+/// session: see `gui-startup` in `desktop/kalipso.lua`.
+// ponytail: waits on kalipso-cli's parent, the window's program for every tab it opens; one
+// typed in a shell there waits on that shell. WEZTERM_UNIX_SOCKET ends in the program's pid if
+// that ever matters.
+pub fn relaunch() -> io::Result<()> {
+    if cfg!(test) {
+        return Ok(()); // Tests may run in the window, and mustn't open another.
+    }
+    let app = env::var_os(APP_VAR).ok_or_else(|| io::Error::other("not in the Kalipso window"))?;
+    Command::new("sh")
+        .args([
+            "-c",
+            r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$2""#,
+            "sh",
+        ])
+        .arg(std::os::unix::process::parent_id().to_string())
+        .arg(app)
+        .current_dir(home())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0) // So it outlives this window.
+        .spawn()
+        .map(drop)
 }
 
 #[cfg(test)]
