@@ -523,8 +523,8 @@ pub struct App {
     told_selection: Option<(PathBuf, editor::Pos, editor::Pos)>,
     /// A newer release's tag, until it's offered.
     update: Option<String>,
-    /// When an update was last offered, for an answer in another tab to put it away.
-    update_asked: SystemTime,
+    /// The window's last update answer when this tab asked, for a new one to put it away.
+    update_seen: Option<(String, SystemTime)>,
     /// Seconds since the last input.
     idle: u32,
     /// Escape sequences for the terminal itself, such as a theme's colors, to write before the
@@ -674,7 +674,7 @@ impl App {
             branch: None,
             told_selection: None,
             update: None,
-            update_asked: SystemTime::UNIX_EPOCH,
+            update_seen: None,
             idle: 0,
             to_terminal: String::new(),
             themed: false,
@@ -1551,7 +1551,9 @@ impl App {
             then: Then::Update(tag),
             ..
         }) = &self.modal
-            && self.update_answered(tag, self.update_asked)
+            && let Some(answer) = self.last_update_answer()
+            && answer.0 == *tag
+            && Some(&answer) != self.update_seen.as_ref()
         {
             self.modal = None;
             self.needs_draw = true;
@@ -1562,15 +1564,18 @@ impl App {
         let Some(tag) = self.update.take() else {
             return;
         };
-        if !self.update_answered(&tag, update::answers_since()) {
+        let answered = self.last_update_answer();
+        if !answered.is_some_and(|answer| update::still_answered(&answer, &tag)) {
             self.confirm_update(tag);
             self.needs_draw = true;
         }
     }
 
-    /// Whether the user said yes or no to release `tag` in a tab of the Kalipso window after `since`.
-    fn update_answered(&self, tag: &str, since: SystemTime) -> bool {
-        self.in_window && update::answered(&self.servers.config_path, tag, since)
+    /// The release the user last said yes or no to in a tab of the Kalipso window, and when.
+    fn last_update_answer(&self) -> Option<(String, SystemTime)> {
+        (self.in_window)
+            .then(|| update::last_answer(&self.servers.config_path))
+            .flatten()
     }
 
     /// In the Kalipso window, all its tabs close and it reopens them, each with its session.
@@ -1592,7 +1597,7 @@ impl App {
             title: format!("Kalipso {tag} is out.{stop} Update and reopen?"),
             then: Then::Update(tag),
         });
-        self.update_asked = SystemTime::now();
+        self.update_seen = self.last_update_answer();
     }
 
     fn on_installed(&mut self, result: Result<(), String>) {

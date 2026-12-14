@@ -18,21 +18,20 @@ fn only_a_higher_plain_version_is_newer() {
 #[test]
 fn an_answer_in_one_tab_stands_for_the_others() {
     let config = crate::test_support::dir("update-answer").join("config.json");
-    let before = SystemTime::now() - Duration::from_secs(1);
-    assert!(!answered(&config, "v9.0.0", before), "nothing answered yet");
+    assert_eq!(last_answer(&config), None, "nothing answered yet");
     answer(&config, "v9.0.0");
-    assert!(answered(&config, "v9.0.0", before));
+    let answered = last_answer(&config).expect("answered");
+    assert!(still_answered(&answered, "v9.0.0"), "a no lasts the hour");
     assert!(
-        answered(&config, "v9.0.0", answers_since()),
-        "a no lasts the hour"
-    );
-    assert!(
-        !answered(&config, "v9.1.0", before),
+        !still_answered(&answered, "v9.1.0"),
         "a newer release asks again"
     );
-    let after = SystemTime::now() + Duration::from_secs(1);
+    let old = (
+        answered.0.clone(),
+        answered.1 - Duration::from_secs(60 * 60),
+    );
     assert!(
-        !answered(&config, "v9.0.0", after),
-        "asking again later isn't answered"
+        !still_answered(&old, "v9.0.0"),
+        "the next hourly check asks again"
     );
 }

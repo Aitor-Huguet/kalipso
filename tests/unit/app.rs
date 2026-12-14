@@ -3657,8 +3657,6 @@ fn an_update_answered_in_one_window_tab_goes_away_in_the_others() {
 
     harbor.handle(Event::Update("v9.1.0".into()));
     idle(&mut harbor);
-    // A file's time is a few milliseconds coarser than the clock, and people take longer.
-    harbor.update_asked -= Duration::from_secs(1);
     type_text(&mut tides, "y");
     assert!(matches!(tides.modal, Some(Modal::Wait(_))), "updating");
     harbor.handle(Event::Tick);
