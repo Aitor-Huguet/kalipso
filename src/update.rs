@@ -2,6 +2,7 @@
 //! takes it.
 
 use std::env;
+use std::fs;
 use std::io;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -9,13 +10,13 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use crate::app::Event;
 
 /// GitHub redirects this to the latest release's tag. Unlike the API, it has no rate limit.
-const LATEST: &str = "https://github.com/alexcolls/kalipso/releases/latest";
-const INSTALLERS: &str = "https://raw.githubusercontent.com/alexcolls/kalipso/main";
+const LATEST: &str = "https://github.com/nexow-ai/kalipso/releases/latest";
+const INSTALLERS: &str = "https://raw.githubusercontent.com/nexow-ai/kalipso/main";
 const EVERY: Duration = Duration::from_secs(60 * 60);
 /// Set by the Kalipso program to its own path, so kalipso-cli knows it runs in its window.
 const APP_VAR: &str = "KALIPSO_APP";
@@ -73,6 +74,31 @@ pub fn newer(tag: &str, current: &str) -> bool {
     matches!((version(tag), version(current)), (Some(tag), Some(current)) if tag > current)
 }
 
+/// The tag of the last update the user said yes or no to in the Kalipso window, next to
+/// Kalipso's settings file `config`, so its other tabs stop asking too.
+fn answer_file(config: &Path) -> PathBuf {
+    config.with_file_name("update-answered")
+}
+
+/// Notes that the user answered the offer of release `tag`, for the window's other tabs.
+pub fn answer(config: &Path, tag: &str) {
+    let _ = fs::write(answer_file(config), tag);
+}
+
+/// The release the user last answered in the Kalipso window, and when by the file's time, which
+/// is a few milliseconds coarser than the clock: so a tab tells a new answer by the file changing.
+pub fn last_answer(config: &Path) -> Option<(String, SystemTime)> {
+    let file = answer_file(config);
+    let at = fs::metadata(&file).and_then(|meta| meta.modified()).ok()?;
+    Some((fs::read_to_string(&file).ok()?, at))
+}
+
+/// Whether an answer to release `tag` still stands for a new offer: a "no" lasts until the next
+/// hourly check.
+pub fn still_answered(answer: &(String, SystemTime), tag: &str) -> bool {
+    answer.0 == tag && answer.1.elapsed().is_ok_and(|age| age < EVERY)
+}
+
 fn home() -> PathBuf {
     env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
 }
@@ -80,6 +106,9 @@ fn home() -> PathBuf {
 /// Runs the latest installer in the background and sends `Event::Installed`. The Kalipso
 /// program's installer if it's installed, as it brings kalipso-cli too.
 pub fn install(tx: SyncSender<Event>) {
+    if cfg!(test) {
+        return; // Tests mustn't install over the user's Kalipso.
+    }
     thread::spawn(move || {
         let script = if home().join(".local/bin/kalipso").is_symlink() {
             "install.sh"

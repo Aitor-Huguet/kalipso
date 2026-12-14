@@ -20,6 +20,7 @@ environment variables it reads, and what it writes outside its own folder.
 |---|---|
 | `~/.config/kalipso/config.json` | The settings. Under `$XDG_CONFIG_HOME/kalipso` when that's set |
 | `~/.config/kalipso/sessions/` | One file per project: its open files and tabs, saved as they change |
+| `~/.config/kalipso/update-answered` | The release you last said yes or no to in the Kalipso window, so its other tabs stop asking |
 | `~/.config/kalipso/shell/zsh/` | The startup files zsh tabs and the Kalipso window's zsh start with: they run yours, then add the git branch to the prompt |
 | `~/.claude/ide/<port>.lock` | While kalipso-cli runs: how Claude Code finds the editor. Only your user can read it, and it's removed on quit |
 | `~/.local/bin/kalipso-cli` | The program. See [Installation](installation.md#uninstalling) for the Kalipso program's files |

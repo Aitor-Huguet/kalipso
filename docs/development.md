@@ -3,7 +3,7 @@
 ## Getting started
 
 ```sh
-git clone https://github.com/alexcolls/kalipso && cd kalipso
+git clone https://github.com/nexow-ai/kalipso && cd kalipso
 cargo run -- path/to/project             # a debug build, quicker to compile
 cargo run --release -- path/to/project   # as users get it
 tests/run.sh                             # every test suite
@@ -177,7 +177,7 @@ tag like `v1.0.0-rc1` isn't offered.
 [kalipso.sh](https://kalipso.sh/) is built from `docs/` by `site/build.ts`, which also reads the
 themes from `src/theme.rs`, the coding agents from `src/claude.rs` and the version from `Cargo.toml`,
 and stops if it can't. Pushes to `main` that change any of them publish it to GitHub Pages, at
-[alexcolls.github.io/kalipso](https://alexcolls.github.io/kalipso/); pull requests only build it.
+[nexow-ai.github.io/kalipso](https://nexow-ai.github.io/kalipso/); pull requests only build it.
 kalipso.sh is a Cloudflare Worker serving the same files, deployed by hand with `npm run deploy`
 (wrangler, logged in to the account that holds the domain; see `site/wrangler.jsonc`).
 

@@ -121,7 +121,7 @@ seconds with nothing unsaved. Versions before 0.6.0 never check: run an installe
 it would find:
 
 ```sh
-curl -fsSLI -o /dev/null -w '%{url_effective}\n' https://github.com/alexcolls/kalipso/releases/latest
+curl -fsSLI -o /dev/null -w '%{url_effective}\n' https://github.com/nexow-ai/kalipso/releases/latest
 ```
 
 ## An update fails
