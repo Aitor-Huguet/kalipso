@@ -213,8 +213,8 @@ the conversation it had open.
 ## Working on separate branches
 
 Two agents editing the same files trip over each other. Ask each to work in its own git worktree and
-branch, for example *"make a worktree on a new branch and fix the flaky test there"*. Kalipso's Files
-pane keeps showing your checkout, its [History](git.md#history) tab shows their branches as they
+branch, for example *"make a worktree on a new branch and fix the flaky test there"*. Kalipso's
+Explorer keeps showing your checkout, its [History](git.md#history) tab shows their branches as they
 commit, and [Compare](git.md#comparing-branches) brings their work in: cherry-pick their commits,
 take files across, or have Claude review the branch. The [team of agents](tutorials/03-agents.md)
 tutorial walks through it.

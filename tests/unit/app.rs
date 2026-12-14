@@ -670,7 +670,7 @@ fn the_markets_tabs_pick_the_timeframe_of_the_changes() {
     let footer = row_text(&render(&mut app, 220, 30), 29);
     assert!(footer.contains(" MN BTC 48,111.61 ▼2.99% "), "{footer}");
     for _ in 0..20 {
-        app.step_timeframe(false);
+        app.step_tab(false);
     }
     assert_eq!(label(&app), "MN", "only in the Markets popover");
     app.run_command(commands::popover_command(Popover::Markets));
@@ -975,7 +975,7 @@ fn popovers_run_commands_change_settings_and_close_on_a_click_outside() {
     assert!(app.files.show_hidden);
     assert_eq!(
         app.servers.config["show_hidden"], true,
-        "the Files pane's . is remembered too"
+        "the Explorer's . is remembered too"
     );
 
     let version = format!("v{} ▴", env!("CARGO_PKG_VERSION"));
@@ -1013,6 +1013,51 @@ fn the_stats_popover_fills_in_when_counted() {
     app.handle(Event::Stats(vec![stats::row("Files", 3)]));
     assert!(rows(&app).contains(&stats::row("Files", 3)));
     assert!(!rows(&app).contains(&"Counting...".to_owned()));
+}
+
+#[test]
+fn the_stats_popover_has_machine_and_kalipso_tabs_of_small_charts() {
+    let mut app = test_app();
+    app.open_popover(Popover::Stats);
+    assert!(screen_text(&mut app).contains(" Repo  Machine  Kalipso "));
+    press(&mut app, KeyCode::Right, KeyModifiers::NONE);
+    assert_eq!(app.stats_tab, stats::MACHINE);
+    assert!(
+        screen_text(&mut app).contains("Measuring..."),
+        "until it's sampled"
+    );
+
+    let tile = |title, value: &str, lines: &[&str]| stats::Tile {
+        title,
+        value: value.into(),
+        detail: "load 0.5".into(),
+        history: vec![10, 50, 100],
+        max: 100,
+        lines: lines.iter().map(|line| line.to_string()).collect(),
+    };
+    app.handle(Event::Usage(stats::Usage {
+        machine: vec![tile("CPU", "42%", &[]), tile("RAM", "61%", &[])],
+        kalipso: vec![tile("Programs", "by RAM", &["wezterm-gui   512M"])],
+    }));
+    let screen = screen_text(&mut app);
+    for wanted in [" CPU ", "42%", "load 0.5", " RAM ", "61%", "█"] {
+        assert!(screen.contains(wanted), "{wanted}: {screen}");
+    }
+    assert!(!screen.contains("wezterm-gui"), "that's the Kalipso tab's");
+
+    let kalipso = find_on_screen(&mut app, "Kalipso ");
+    click(&mut app, kalipso);
+    assert_eq!(app.stats_tab, stats::KALIPSO);
+    let screen = screen_text(&mut app);
+    assert!(screen.contains(" Programs ") && screen.contains("wezterm-gui   512M"));
+    for _ in 0..5 {
+        press(&mut app, KeyCode::Left, KeyModifiers::NONE);
+    }
+    assert_eq!(app.stats_tab, stats::REPO, "it stops at the first");
+    assert!(
+        screen_text(&mut app).contains("Problems"),
+        "the Repo tab's rows"
+    );
 }
 
 #[test]
@@ -1279,7 +1324,7 @@ fn all_panes_render_with_titles() {
         .iter()
         .map(|c| c.symbol())
         .collect::<String>();
-    for title in ["1 Files", "2 Editor", "3 Terminal"] {
+    for title in ["1 Explorer", "2 Editor", "3 Terminal"] {
         assert!(text.contains(title), "missing {title}");
     }
 }
@@ -1379,7 +1424,7 @@ fn git_state_reaches_the_tree_and_the_gutter() {
             .find(|row| row.contains(text))
             .unwrap_or_else(|| panic!("{text}: {rows:#?}"))
     };
-    // Marks sit just left of the Files pane's right border.
+    // Marks sit just left of the Explorer's right border.
     let tree_row = |name: &str| {
         let width = app.areas.files.width as usize - 1;
         (rows.iter())
@@ -1948,7 +1993,7 @@ fn changes_and_history_tabs_open_read_only_diffs() {
     app.handle(Event::Git(git::snapshot(&dir, &[])));
 
     press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
-    assert_eq!(app.left, CHANGES, "Tab switches the Files pane's tabs");
+    assert_eq!(app.left, CHANGES, "Tab switches the Explorer's tabs");
     press(&mut app, KeyCode::BackTab, KeyModifiers::SHIFT);
     assert_eq!(app.left, 0);
     press(&mut app, KeyCode::PageDown, KeyModifiers::ALT);
@@ -2525,7 +2570,7 @@ fn dragging_a_border_between_panes_resizes_them() {
     screen_text(&mut app);
     let editor = app.areas.editor;
 
-    // Grabbing the Files pane's own border doesn't move it by a column.
+    // Grabbing the Explorer's own border doesn't move it by a column.
     mouse(&mut app, down, editor.x - 1);
     mouse(&mut app, drag, editor.x - 1);
     assert_eq!(app.areas.editor, editor);
@@ -2801,7 +2846,7 @@ fn copy_cut_paste_and_duplicate_and_open_files_follow_a_move() {
     app.files.refresh();
     let ctrl = |app: &mut App, c| press(app, KeyCode::Char(c), KeyModifiers::CONTROL);
 
-    // A click opens the file and leaves the focus in Files, for Ctrl+C to copy the file.
+    // A click opens the file and leaves the focus in the Explorer, for Ctrl+C to copy the file.
     let a = find_on_screen(&mut app, "a.txt");
     click(&mut app, a);
     assert_eq!(app.editor.docs[0].path, Some(dir.join("a.txt")));

@@ -239,6 +239,7 @@ fn run(
     let _ = std::env::set_current_dir(&root);
     let mut app = App::new(root, tx.clone());
     market::watch(tx.clone());
+    stats::watch(tx.clone(), app.in_window);
     update::watch(tx); // After the settings say whether to.
     app.claude.resume = resume
         .then(|| claude::latest_conversation(&ide::claude_dir(), &app.root))

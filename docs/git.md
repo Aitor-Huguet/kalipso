@@ -1,10 +1,10 @@
 # Git
 
-The Files pane's **Changes** and **History** tabs are Kalipso's Source Control: what changed, every
+The Explorer's **Changes** and **History** tabs are Kalipso's Source Control: what changed, every
 branch as a graph, and the git actions you'd reach for in VS Code. Claude writes the commit messages
 and pull requests; your own git makes them.
 
-Alt+2 and Alt+3 in the Files pane go to Changes and History, as do Shift+←/→, Tab / Shift+Tab and a
+Alt+2 and Alt+3 in the Explorer go to Changes and History, as do Shift+←/→, Tab / Shift+Tab and a
 click. The footer's **Git** popover has the same actions from anywhere, and its branch button shows
 the branch, how many commits it is ahead of and behind its upstream (↑ ↓) and how many files have
 changed.

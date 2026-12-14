@@ -76,7 +76,7 @@ kbd {
 @keyframes blink { 50% { opacity: 0; } }
 .big .cursor, .doc h1::after { width: .3em; height: .66em; vertical-align: .02em; margin-left: .1em; }
 
-/* A box's title sits on its top border, as in a Ratatui block: "┌ 1 Files ──". */
+/* A box's title sits on its top border, as in a Ratatui block: "┌ 1 Explorer ──". */
 .ptitle {
   position: absolute;
   top: 0;

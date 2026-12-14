@@ -9,7 +9,7 @@ You need a git repository with a few uncommitted changes. Pull requests also nee
 ## See what changed
 
 ```keys
-Alt+←, Alt+→  Walk the tabs to the Files pane, or click it
+Alt+←, Alt+→  Walk the tabs to the Explorer, or click it
 Alt+2  Show its Changes tab
 ↑, ↓  Move through the changed files
 Enter  Show a file's diff against HEAD

@@ -36,7 +36,7 @@ Three panes, each with tabs:
 
 | Pane | Tabs | Read |
 |---|---|---|
-| **1 Files** | **Files**, the project's tree, then **Changes** and **History**, its git | [Files pane](files.md), [Git](git.md) |
+| **1 Explorer** | **Files**, the project's tree, then **Changes** and **History**, its git | [Explorer](files.md), [Git](git.md) |
 | **2 Editor** | The open files, diffs and commits | [Editor](editor.md) |
 | **3 Terminal** | Claude Code, other coding agents and shells, one session per tab | [Coding agents](agents.md) |
 
@@ -75,15 +75,24 @@ marks the current one. A row that runs a command shows its keys at the end, as a
 - **Skills**: the skills of each coding agent you have, to type into its tab or turn on and off.
   See [Skills](agents.md#skills).
 - **Git**: commit, compare branches, open a pull request, review, cherry-pick. See [Git](git.md).
-- **Layout**: go to a pane, zoom, hide or show the Files and Terminal panes (a ✓ on those shown),
+- **Layout**: go to a pane, zoom, hide or show the Explorer and Terminal panes (a ✓ on those shown),
   and a layout: default (which also brings back hidden panes and ends a zoom), wide editor, wide
   terminal, or editor and terminal half each. In the Kalipso window, also full screen and back
   (Alt+Enter), its splits (a terminal above, below or on either side) and its opacity, from 40% to
-  100% (70% by default). Also whether the Files pane shows dotfiles and ignored files, and whether
+  100% (70% by default). Also whether the Explorer shows dotfiles and ignored files, and whether
   the footer shows market quotes.
 - **Theme**: themes and accent colors, tried out as you move over them. See [Themes](#themes).
-- **Stats**: files, lines by language, TODOs, problems in open files, commits, the latest tag,
-  contributors, branches, stashes and the remote.
+- **Stats**: three tabs, switched with ←/→ or a click.
+  - **Repo**: files, lines by language, TODOs, problems in open files, commits, the latest tag,
+    contributors, branches, stashes and the remote.
+  - **Machine**: small live charts of the CPU, RAM, GPU, disk and network (download and upload).
+    The GPU is an NVIDIA one's, through `nvidia-smi`, or an AMD one's. An NVIDIA GPU that's
+    powered down shows as asleep rather than being woken to ask.
+  - **Kalipso**: what this Kalipso uses, with every program it started: in the Kalipso window,
+    the window and all its project tabs. Charts of its CPU, RAM, disk and processes, then each
+    project tab's CPU and RAM, and the programs using the most RAM.
+
+  Charts are measured once a second, only while the popover is open.
 
 ### Market quotes
 
@@ -128,11 +137,11 @@ in [Keyboard shortcuts](keys.md).
 
 | Key | Action |
 |---|---|
-| Alt+←/→ | Previous / next tab, on into the next pane: past the last tab of Files comes the editor's first, past the terminal's last the Files tab. A pane with no tabs is one stop |
-| Alt+1…9 | The focused pane's first to ninth tab: Alt+2 in Files is Changes, Alt+3 in the terminal its third tab. In the Kalipso window only Alt+1…4, as Alt+5 to Alt+0 switch its themes |
+| Alt+←/→ | Previous / next tab, on into the next pane: past the last tab of the Explorer comes the editor's first, past the terminal's last the Files tab. A pane with no tabs is one stop |
+| Alt+1…9 | The focused pane's first to ninth tab: Alt+2 in the Explorer is Changes, Alt+3 in the terminal its third tab. In the Kalipso window only Alt+1…4, as Alt+5 to Alt+0 switch its themes |
 | Alt+Shift+←/→ | Move the focused pane's border, or the editor's border on that side. In the Kalipso window they split the window instead: see [Kalipso desktop](desktop.md#keys-and-themes) |
 | Alt+Z | Zoom the focused pane to the whole window, and back |
-| Ctrl+B | Hide / show the Files pane (not in the Terminal pane, where it goes to the tab's program). Going to Files shows it |
+| Ctrl+B | Hide / show the Explorer (not in the Terminal pane, where it goes to the tab's program). Going to the Explorer shows it |
 | F1 | Every command, with its keys |
 | Alt+T / Alt+W | New / close a tab in the editor or the Terminal pane, whichever has the focus. In the Terminal pane, the new tab asks which agent or shell to run; in the editor it's a new file |
 | Alt+Shift+T / Alt+Shift+D / Alt+Shift+R | Reopen the tab closed last / duplicate the focused tab / rename it, in the editor or the Terminal pane. A right-click on a tab has them too: see [Tab menus](keys.md#tab-menus) |

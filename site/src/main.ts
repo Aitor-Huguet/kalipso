@@ -525,7 +525,7 @@ if (ide) {
     { label: 'Next tab, on into the next pane', hint: 'Alt+→', run: () => walkTabs(1) },
     { label: 'Previous tab, back into the previous pane', hint: 'Alt+←', run: () => walkTabs(-1) },
     { label: 'Zoom the focused pane', hint: 'Alt+Z', run: () => zoom() },
-    { label: 'Hide / show the Files pane', hint: 'Ctrl+B', run: () => toggleFiles() },
+    { label: 'Hide / show the Explorer', hint: 'Ctrl+B', run: () => toggleFiles() },
     { label: 'Hide / show the Terminal', run: () => showTerm() },
     { label: 'Show this page’s outline', run: () => (fileTab('outline'), focusPane(1)) },
     { label: 'Reset the pane sizes', run: () => resetWidths() },
@@ -553,7 +553,7 @@ if (ide) {
     else (e.target as HTMLElement).closest('.etab')!.remove();
   });
 
-  // As in kalipso-cli: Alt+←/→ walk every tab in a row, Files' then the editor's then the
+  // As in kalipso-cli: Alt+←/→ walk every tab in a row, the Explorer's then the editor's then the
   // terminal's, and round; Alt+1…9 picks one in the focused pane. An editor tab is a page.
   const FILE_TABS = ['tree', 'outline'];
   const showTab = (pane: number, i: number) => {
@@ -598,7 +598,7 @@ if (ide) {
     g.addEventListener('dblclick', resetWidths);
   }
 
-  // The Layout popover's arrangements, from kalipso-cli's: the Files and Terminal panes' shares of
+  // The Layout popover's arrangements, from kalipso-cli's: the Explorer and Terminal panes' shares of
   // the width, 0 for hidden. Each also shows the Terminal pane and ends a zoom.
   setLayout = (row) => {
     const [files, term] = [Number(row.dataset.files), Number(row.dataset.term)];
