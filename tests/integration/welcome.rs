@@ -5,7 +5,7 @@ use std::fs;
 
 use serde_json::json;
 
-use crate::support::Sandbox;
+use crate::support::{Sandbox, wait_until};
 
 const ESC: &str = "\x1b";
 const ALT_O: &str = "\x1bo";
@@ -22,7 +22,10 @@ fn from_home_with_no_project_yet_the_welcome_opens_a_typed_folder() {
     kalipso.wait_for("Learn on kalipso.sh");
     kalipso.keys("\r");
     kalipso.wait_for("1 Explorer");
-    assert!(!kalipso.screen().contains("Learn on kalipso.sh"));
+    // A redraw can arrive in two reads, the project's top before the welcome's bottom is gone.
+    wait_until("the welcome closed", || {
+        !kalipso.screen().contains("Learn on kalipso.sh")
+    });
     drop(kalipso);
 
     // Its session was saved, so from home it's the project that opens now.
