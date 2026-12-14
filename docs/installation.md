@@ -80,7 +80,8 @@ catch keys meant for the editor or Claude, and reopening can't lose work.
   open. In the Kalipso window, `y` in any project tab closes all its tabs, and the new version's
   window opens them again, each project with its files and Terminal tabs. Elsewhere the new
   kalipso-cli opens in the same terminal.
-- **`n`** dismisses it until the next hourly check.
+- **`n`** dismisses it until the next hourly check. In the Kalipso window, each project tab asks,
+  and your answer in one of them goes for all: the question goes away in the others too.
 
 If the installer fails, the status line shows its last line, and the next check asks again. You can
 always update by running an installer again. Versions before 0.6.0 don't check, so update those by
