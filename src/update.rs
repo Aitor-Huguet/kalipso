@@ -14,8 +14,8 @@ use std::time::Duration;
 use crate::app::Event;
 
 /// GitHub redirects this to the latest release's tag. Unlike the API, it has no rate limit.
-const LATEST: &str = "https://github.com/alexcolls/kalipso/releases/latest";
-const INSTALLERS: &str = "https://raw.githubusercontent.com/alexcolls/kalipso/main";
+const LATEST: &str = "https://github.com/nexow-ai/kalipso/releases/latest";
+const INSTALLERS: &str = "https://raw.githubusercontent.com/nexow-ai/kalipso/main";
 const EVERY: Duration = Duration::from_secs(60 * 60);
 /// Set by the Kalipso program to its own path, so kalipso-cli knows it runs in its window.
 const APP_VAR: &str = "KALIPSO_APP";

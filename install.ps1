@@ -1,6 +1,6 @@
 # Installs the latest Kalipso program on Windows, with a Start menu entry and the kalipso command.
 #
-#   irm https://raw.githubusercontent.com/alexcolls/kalipso/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/nexow-ai/kalipso/main/install.ps1 | iex
 
 # In a script block, so `iex` leaves no variables or preferences behind in the user's session.
 & {
@@ -8,7 +8,7 @@
     $ProgressPreference = 'SilentlyContinue' # Its progress bar slows downloads a lot.
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-    $repo = 'alexcolls/kalipso'
+    $repo = 'nexow-ai/kalipso'
     $tag = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest").tag_name
     $name = "kalipso-$tag-x86_64-windows"
     $url = "https://github.com/$repo/releases/download/$tag/$name.zip"
