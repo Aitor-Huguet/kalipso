@@ -754,7 +754,7 @@ footer.site { width: min(1200px, calc(100% - 2rem)); margin: 0 auto; padding: 3r
 .site .legal a:hover { color: var(--accent); }
 /* Nexow's wordmark as a mask, so it takes the link's color in every theme. */
 .nexow { display: inline-flex; align-items: center; gap: 1.2ch; color: var(--muted); text-decoration: none; font-size: 12.5px; }
-.nexow i { width: 5.2rem; height: 3.25rem; margin: -.9rem 0; background: currentColor; -webkit-mask: url(nexow.png) center / contain no-repeat; mask: url(nexow.png) center / contain no-repeat; }
+.nexow i { width: 4.2rem; height: 2.6rem; margin: -.7rem 0; background: currentColor; -webkit-mask: url(nexow.png) center / contain no-repeat; mask: url(nexow.png) center / contain no-repeat; }
 .nexow:hover { color: var(--accent); }
 
 /* ---- Icons (src/icons.ts), and what moves in them ---- */

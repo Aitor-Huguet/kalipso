@@ -26,7 +26,7 @@ const CONFIG: &str = if cfg!(target_os = "macos") {
 #[cfg(unix)]
 const HOST: &str = r#"PATH="$HOME/.local/bin:$PATH"
 if command -v kalipso-cli >/dev/null; then exec kalipso-cli; fi
-echo "kalipso-cli isn't installed. Install it with install-cli.sh from https://github.com/alexcolls/kalipso"
+echo "kalipso-cli isn't installed. Install it with install-cli.sh from https://github.com/nexow-ai/kalipso"
 exec "${SHELL:-/bin/sh}" -l"#;
 
 #[cfg(windows)]

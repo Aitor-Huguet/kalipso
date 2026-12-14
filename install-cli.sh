@@ -1,10 +1,10 @@
 #!/bin/sh
 # Installs the latest kalipso-cli to ~/.local/bin and puts that folder on PATH.
 #
-#   curl -fsSL https://raw.githubusercontent.com/alexcolls/kalipso/main/install-cli.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/nexow-ai/kalipso/main/install-cli.sh | sh
 set -eu
 
-repo=alexcolls/kalipso
+repo=nexow-ai/kalipso
 min_rust_minor=89 # What Cargo.lock's dependencies need, as in Rust 1.89.
 
 die() {

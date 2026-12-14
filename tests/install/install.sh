@@ -26,7 +26,7 @@ stub "$stubs/curl" 'while [ $# -gt 0 ]; do
     shift
 done
 case $url in
-*/releases/latest) echo https://github.com/alexcolls/kalipso/releases/tag/v9.9.9 ;;
+*/releases/latest) echo https://github.com/nexow-ai/kalipso/releases/tag/v9.9.9 ;;
 *sh.rustup.rs) cat "$FIXTURES/rustup.sh" ;;
 *) cp "$FIXTURES/${url##*/}" "$out" ;;
 esac'

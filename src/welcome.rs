@@ -105,7 +105,7 @@ pub const LINKS: [(&str, &str, &str); 18] = [
     (
         "Code",
         "Kalipso on GitHub",
-        "https://github.com/alexcolls/kalipso",
+        "https://github.com/nexow-ai/kalipso",
     ),
 ];
 
